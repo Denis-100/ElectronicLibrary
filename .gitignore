@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Локальные файлы и настройки проекта
+.env.*
+!.env.example
+/storage/books/*
+!/storage/books/.gitkeep
+/storage/covers/*
+!/storage/covers/.gitkeep

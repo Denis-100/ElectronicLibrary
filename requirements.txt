@@ -1,0 +1,5 @@
+# Предварительный стек; версии и драйвер PostgreSQL уточняются при настройке окружения.
+fastapi
+pydantic
+uvicorn
+pytest
