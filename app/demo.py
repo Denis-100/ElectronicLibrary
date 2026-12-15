@@ -2,7 +2,8 @@ import asyncio
 from pwdlib import PasswordHash
 from app.database import create_pool
 from app.modules.catalog import add_book, add_copy, get_book, search_books, list_available_copies
-from app.modules.reservations import (reserve_book, cancel_reservation, expire_reservations)
+from app.modules.reservations import reserve_book, cancel_reservation, expire_reservations
+from app.modules.loans import issue_book, return_book, calculate_overdue_days, list_active_loans
 
 from app.models import Genre, Book, BookCopy
 from pydantic import ValidationError
@@ -199,8 +200,7 @@ async def demo_reservations(pool, book_id: int):
             reservation.copy_id
         )
 
-    print("Обновлено резервирований:",
-          await expire_reservations(pool))
+    print("Обновлено резервирований:", await expire_reservations(pool))
 
     async with pool.acquire() as conn:
         status = await conn.fetchval(
@@ -209,6 +209,169 @@ async def demo_reservations(pool, book_id: int):
         )
 
     print("Статус истёкшего резерва:", status)
+
+    await demo_loans(pool, book_id, user_ids)
+
+
+async def demo_loans(pool, book_id: int, user_ids: list[int]):
+
+    hasher = PasswordHash.recommended()
+    password_hash = await asyncio.to_thread(
+        hasher.hash, "demo-password"
+    )
+
+    async with pool.acquire() as conn:
+        staff_id = await conn.fetchval(
+            """
+            INSERT INTO users
+                (full_name, email, password_hash, role)
+            VALUES ($1, $2, $3, 'librarian')
+            RETURNING id
+            """,
+            "Библиотекарь",
+            f"staff-{book_id}@example.com",
+            password_hash
+        )
+
+    print("\nСценарий 1. Резервирование, выдача и возврат")
+
+    books = await search_books(pool, "1984")
+    assert any(book.id == book_id for book in books)
+    print("Книга найдена")
+
+    reservation = await reserve_book(
+        pool, user_ids[0], book_id
+    )
+    print("Книга зарезервирована")
+
+    loan = await issue_book(
+        pool, user_ids[0], reservation.copy_id, staff_id
+    )
+    print("Книга выдана:", loan)
+
+    async with pool.acquire() as conn:
+        status = await conn.fetchval(
+            "SELECT status FROM reservations WHERE id = $1",
+            reservation.id
+        )
+
+    assert status == "completed"
+    print("Статус резервирования:", status)
+
+    loans = await list_active_loans(pool, user_ids[0])
+    print("Активных выдач:", len(loans))
+    assert len(loans) == 1
+
+    assert not await list_available_copies(pool, book_id)
+
+    returned = await return_book(pool, loan.id, staff_id)
+    print("Книга возвращена:", returned.is_returned())
+
+    print("Дней просрочки:", calculate_overdue_days(returned))
+
+    assert returned.is_returned()
+    assert calculate_overdue_days(returned) == 0
+    assert not await list_active_loans(pool, user_ids[0])
+    assert await list_available_copies(pool, book_id)
+
+    print("Сценарий 1 успешно завершён")
+
+
+    print("\nСценарий 2. Попытка выдачи по чужому резерву")
+
+    books = await search_books(pool, "1984")
+    assert any(book.id == book_id for book in books)
+
+    reservation = await reserve_book(
+        pool, user_ids[0], book_id
+    )
+
+    try:
+        await issue_book(
+            pool, user_ids[1], reservation.copy_id, staff_id
+        )
+    except ValueError as e:
+        print("Ожидаемая ошибка:", e)
+        assert str(e) == "Экземпляр зарезервирован другим читателем"
+    else:
+        raise AssertionError("Выдача по чужому резерву разрешена")
+
+    async with pool.acquire() as conn:
+        status = await conn.fetchval(
+            "SELECT status FROM reservations WHERE id = $1",
+            reservation.id
+        )
+
+    assert status == "active"
+    assert not await list_active_loans(pool, user_ids[1])
+    print("Целостность данных сохранена")
+
+    await cancel_reservation(
+        pool, user_ids[0], reservation.id
+    )
+    print("Резервирование отменено")
+
+    loan = await issue_book(
+        pool, user_ids[1], reservation.copy_id, staff_id
+    )
+    print("Книга выдана другому читателю:", loan)
+
+    await return_book(pool, loan.id, staff_id)
+
+    print("Сценарий 2 успешно завершён")
+
+
+    print("\nДополнительные проверки:")
+
+    try:
+        await issue_book(pool, 0, reservation.copy_id, staff_id)
+    except ValueError as e:
+        print("Некорректный ID:", e)
+    else:
+        raise AssertionError("Принят некорректный ID")
+
+    try:
+        await issue_book(
+            pool, user_ids[0], reservation.copy_id, user_ids[1]
+        )
+    except ValueError as e:
+        print("Выдача без прав:", e)
+    else:
+        raise AssertionError("Читатель смог выдать книгу")
+
+    async with pool.acquire() as conn:
+        expired_id = await conn.fetchval(
+            """
+            INSERT INTO reservations
+                (user_id, copy_id, created_at, expires_at, status)
+            VALUES (
+                $1, $2,
+                NOW() - INTERVAL '48 hours',
+                NOW(),
+                'active'
+            )
+            RETURNING id
+            """,
+            user_ids[0],
+            reservation.copy_id
+        )
+
+    loan = await issue_book(
+        pool, user_ids[1], reservation.copy_id, staff_id
+    )
+
+    async with pool.acquire() as conn:
+        status = await conn.fetchval(
+            "SELECT status FROM reservations WHERE id = $1",
+            expired_id
+        )
+
+    assert status == "expired"
+    print("Выдача после истечения чужого резерва разрешена")
+
+    await return_book(pool, loan.id, staff_id)
+
+    print("Дополнительные проверки пройдены")
 
 if __name__ == "__main__":
     main()

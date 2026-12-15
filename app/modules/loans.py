@@ -1,1 +1,217 @@
-"""Выдача, возврат и расчёт просрочек."""
+import asyncpg
+from datetime import datetime, timedelta, timezone, date
+from app.models import Loan
+
+
+async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: int) -> Loan:
+
+    if user_id <= 0 or copy_id <= 0 or issued_by <= 0:
+        raise ValueError("Некорректный ID")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            users = await conn.fetch(
+                """
+                SELECT id, role, is_active FROM users
+                WHERE id IN ($1, $2)
+                ORDER BY id
+                FOR UPDATE
+                """,
+                user_id,
+                issued_by
+            )
+
+            users = {user["id"]: user for user in users}
+
+            reader = users.get(user_id)
+            staff = users.get(issued_by)
+
+            if not reader or not reader["is_active"] or reader["role"] != "reader":
+                raise ValueError("Читатель не найден или недоступен")
+
+            if not staff or not staff["is_active"] or staff["role"] not in ("librarian", "admin"):
+                raise ValueError("Недостаточно прав для выдачи книги")
+
+            book_id = await conn.fetchval(
+                """
+                SELECT b.id FROM books b
+                JOIN book_copies bc ON bc.book_id = b.id
+                WHERE bc.id = $1 AND b.is_active = TRUE
+                FOR UPDATE OF b
+                """,
+                copy_id
+            )
+
+            if book_id is None:
+                raise ValueError("Книга не найдена или архивирована")
+
+            copy_exists = await conn.fetchval(
+                """
+                SELECT id FROM book_copies
+                WHERE id = $1
+                    AND book_id = $2
+                    AND is_active = TRUE
+                FOR UPDATE
+                """,
+                copy_id,
+                book_id
+            )
+
+            if copy_exists is None:
+                raise ValueError("Экземпляр недоступен")
+
+            occupied = await conn.fetchval(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM loans
+                    WHERE copy_id = $1
+                    AND returned_at IS NULL
+                )
+                """,
+                copy_id
+            )
+
+            if occupied:
+                raise ValueError("Экземпляр уже выдан")
+
+            reservation = await conn.fetchrow(
+                """
+                SELECT * FROM reservations
+                WHERE copy_id = $1
+                AND status = 'active'
+                FOR UPDATE
+                """,
+                copy_id
+            )
+
+            now = datetime.now(timezone.utc)
+
+            if reservation is not None:
+
+                if reservation["expires_at"] <= now:
+                    status = "expired"
+
+                elif reservation["user_id"] == user_id:
+                    status = "completed"
+
+                else:
+                    raise ValueError(
+                        "Экземпляр зарезервирован другим читателем"
+                    )
+
+                await conn.execute(
+                    """
+                    UPDATE reservations
+                    SET status = $1
+                    WHERE id = $2
+                    """,
+                    status,
+                    reservation["id"]
+                )
+
+            library_timezone = timezone(timedelta(hours=3))
+            due_date = (
+                now.astimezone(library_timezone).date()
+                + timedelta(days=14)
+            )
+
+            row = await conn.fetchrow(
+                """
+                INSERT INTO loans
+                    (user_id, copy_id, issued_by, issued_at, due_date)
+                VALUES ($1, $2, $3, $4, $5)
+                RETURNING *
+                """,
+                user_id,
+                copy_id,
+                issued_by,
+                now,
+                due_date
+            )
+
+            return Loan(**dict(row))
+
+async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
+
+    if loan_id <= 0 or staff_id <= 0:
+        raise ValueError("Некорректный ID")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            is_staff = await conn.fetchval(
+                """
+                SELECT is_active AND role IN ('librarian', 'admin')
+                FROM users
+                WHERE id = $1
+                FOR UPDATE
+                """,
+                staff_id
+            )
+
+            if not is_staff:
+                raise ValueError("Недостаточно прав для возврата книги")
+
+            row = await conn.fetchrow(
+                """
+                UPDATE loans
+                SET returned_at = NOW()
+                WHERE id = $1
+                    AND returned_at IS NULL
+                RETURNING *
+                """,
+                loan_id
+            )
+
+            if row is None:
+                raise ValueError("Выдача не найдена или книга уже возвращена")
+
+            return Loan(**dict(row))
+
+
+def calculate_overdue_days(loan: Loan, today: date | None = None) -> int:
+
+    library_timezone = timezone(timedelta(hours=3))
+
+    if loan.returned_at is not None:
+        end_date = loan.returned_at.astimezone(library_timezone).date()
+
+    elif today is not None:
+        end_date = today
+
+    else:
+        end_date = datetime.now(library_timezone).date()
+
+    return max(0, (end_date - loan.due_date).days)
+
+
+async def list_active_loans(
+    pool: asyncpg.Pool,
+    user_id: int
+) -> list[Loan]:
+
+    if user_id <= 0:
+        raise ValueError("Некорректный ID пользователя")
+
+    async with pool.acquire() as conn:
+
+        user_exists = await conn.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)",
+            user_id
+        )
+
+        if not user_exists:
+            raise ValueError("Пользователь не найден")
+
+        rows = await conn.fetch(
+            """
+            SELECT * FROM loans
+            WHERE user_id = $1
+                AND returned_at IS NULL
+            ORDER BY due_date, id
+            """,
+            user_id
+        )
+
+    return [Loan(**dict(row)) for row in rows]
