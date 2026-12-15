@@ -1,0 +1,79 @@
+BEGIN;
+
+-- Пользователи
+CREATE TABLE users (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL
+        CHECK (role IN ('reader', 'librarian', 'admin')),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Жанры
+CREATE TABLE genres (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- Книги
+CREATE TABLE books (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    author VARCHAR(255) NOT NULL,
+    genre_id INTEGER NOT NULL REFERENCES genres(id),
+    publication_year SMALLINT CHECK (publication_year > 0),
+    description TEXT,
+    cover_path VARCHAR(500),
+    pdf_path VARCHAR(500),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Физические экземпляры книг
+CREATE TABLE book_copies (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    book_id INTEGER NOT NULL REFERENCES books(id),
+    inventory_number VARCHAR(50) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Резервирования
+CREATE TABLE reservations (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    copy_id INTEGER NOT NULL REFERENCES book_copies(id),
+    created_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN (
+            'active', 'completed', 'cancelled', 'expired'
+        )),
+    CHECK (expires_at > created_at)
+);
+
+-- Выдачи книг
+CREATE TABLE loans (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    copy_id INTEGER NOT NULL REFERENCES book_copies(id),
+    issued_by INTEGER NOT NULL REFERENCES users(id),
+    issued_at TIMESTAMPTZ NOT NULL,
+    due_date DATE NOT NULL,
+    returned_at TIMESTAMPTZ,
+    CHECK (due_date >= issued_at::DATE),
+    CHECK (returned_at >= issued_at)
+);
+
+-- Запрет двух активных резервов одного экземпляра
+CREATE UNIQUE INDEX uq_active_reservation
+ON reservations(copy_id)
+WHERE status = 'active';
+
+-- Запрет двух незавершённых выдач одного экземпляра
+CREATE UNIQUE INDEX uq_active_loan
+ON loans(copy_id)
+WHERE returned_at IS NULL;
+
+COMMIT;

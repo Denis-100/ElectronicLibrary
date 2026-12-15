@@ -1,1 +1,140 @@
-"""Создание, отмена и истечение резервирований."""
+import asyncpg
+from datetime import datetime, timedelta, timezone
+from app.models import Reservation
+
+async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reservation:
+
+    if user_id <= 0 or book_id <= 0:
+        raise ValueError("Некорректный ID")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            can_reserve = await conn.fetchval(
+                """
+                SELECT  is_active AND role = 'reader'
+                FROM users
+                WHERE id = $1
+                FOR UPDATE
+                """,
+                user_id
+            )
+
+            if not can_reserve:
+                raise ValueError("Читать не найден или недоступен")
+
+            book_exists = await conn.fetchval(
+                """
+                SELECT id FROM books
+                WHERE id = $1 AND is_active = TRUE
+                FOR UPDATE
+                """,
+                book_id
+            )
+
+            if book_exists is None:
+                raise ValueError("Книга не найдена или архивирована")
+
+            copies = await conn.fetch(
+                """
+                SELECT id FROM book_copies
+                WHERE book_id = $1 AND is_active = TRUE
+                ORDER BY id
+                FOR UPDATE
+                """,
+                book_id
+            )
+
+            now = datetime.now(timezone.utc)
+
+            for copy in copies:
+                copy_id = copy["id"]
+
+                occupied = await conn.fetchval(
+                    """
+                    SELECT EXISTS(
+                        SELECT 1 FROM loans
+                        WHERE copy_id = $1
+                        AND returned_at IS NULL
+                        )
+                    OR EXISTS(
+                        SELECT 1 FROM reservations
+                        WHERE copy_id = $1
+                        AND status = 'active'
+                        AND expires_at > $2
+                    )
+                    """,
+                    copy_id,
+                    now
+                )
+
+                if occupied:
+                    continue
+
+                await conn.execute(
+                    """
+                    UPDATE reservations
+                    SET status = 'expired'
+                    WHERE copy_id = $1
+                    AND status = 'active'
+                    AND expires_at <= $2
+                    """,
+                    copy_id, 
+                    now
+                )
+
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO reservations (user_id, copy_id, created_at, expires_at, status)
+                    VALUES ($1, $2, $3, $4, 'active')
+                    RETURNING *
+                    """,
+                    user_id,
+                    copy_id,
+                    now,
+                    now + timedelta(hours=48)
+                )
+
+                return Reservation(**dict(row))
+            raise ValueError("Нет свободных экземпляров")
+
+
+async def cancel_reservation(pool: asyncpg.Pool, user_id: int, reservation_id: int) -> Reservation:
+
+    if user_id <= 0 or reservation_id <= 0:
+        raise ValueError("Некорректный ID")
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE reservations
+            SET status = 'cancelled'
+            WHERE id = $1
+                AND user_id = $2
+                AND status = 'active'
+                AND expires_at > NOW()
+            RETURNING *
+            """,
+            reservation_id,
+            user_id
+        )
+
+    if row is None:
+        raise ValueError("Резервирование не найдено или недоступно для отмены")
+
+    return Reservation(**dict(row))
+
+async def expire_reservations(pool: asyncpg.Pool) -> int:
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            UPDATE reservations
+            SET status = 'expired'
+            WHERE status = 'active'
+                AND expires_at <= NOW()
+            RETURNING id
+            """
+        )
+
+    return len(rows)
