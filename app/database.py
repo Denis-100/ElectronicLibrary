@@ -5,11 +5,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-async def create_pool():
+async def create_pool(
+    database: str | None = None
+) -> asyncpg.Pool:
+
     return await asyncpg.create_pool(
         host=os.getenv("DB_HOST"),
-        port=int(os.getenv("DB_PORT")),
-        database=os.getenv("DB_NAME"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=database if database is not None else os.getenv("DB_NAME"),
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
         min_size=1,

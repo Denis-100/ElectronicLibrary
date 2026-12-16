@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 from datetime import datetime, date
-from typing import Literal
+from typing import Literal, Self
 
 class User(BaseModel):
     model_config = ConfigDict(
@@ -94,6 +94,14 @@ class Reservation(BaseModel):
         return self.status == "active" and not self.is_expired(now)
 
 
+    @model_validator(mode="after")
+    def validate_dates(self) -> Self:
+
+        if self.expires_at <= self.created_at:
+            raise ValueError("Срок резервирования должен быть позже даты создания")
+
+        return self
+
 class Loan(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
 
@@ -107,3 +115,14 @@ class Loan(BaseModel):
 
     def is_returned(self) -> bool:
         return self.returned_at is not None
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> Self:
+
+        if self.due_date <= self.issued_at.date():
+            raise ValueError("Срок возврата не может быть раньше даты выдачи")
+
+        if self.returned_at is not None and self.returned_at < self.issued_at:
+            raise ValueError("Дата возврата не может быть раньше даты выдачи")
+
+        return self

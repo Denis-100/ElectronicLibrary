@@ -4,6 +4,7 @@ from secrets import token_urlsafe
 from pwdlib import PasswordHash
 
 from app.database import create_pool
+from app.test_database import temporary_database
 
 from app.modules.catalog import (add_book, add_copy, get_book, search_books, list_available_copies,
                                 update_book, archive_book, get_copy, list_copies, update_copy, archive_copy)
@@ -69,9 +70,8 @@ def main():
 
 
 async def demo_catalog():
-    pool = await create_pool()
+    async with temporary_database() as pool:
 
-    try:
         async with pool.acquire() as conn:
             await conn.execute(
                 """
@@ -138,9 +138,6 @@ async def demo_catalog():
         await demo_reservations(pool, book.id)
         await demo_crud(pool, genre_id)
         await demo_users(pool, genre_id)
-
-    finally:
-        await pool.close()
 
 
 async def demo_reservations(pool, book_id: int):
@@ -563,6 +560,23 @@ async def demo_users(pool, genre_id: int):
     reservation = await reserve_book(
         pool, user.id, book.id
     )
+
+    # Создаём второй экземпляр той же книги
+    second_copy = await add_copy(
+        pool, book.id, f"USER-SECOND-{suffix}"
+    )
+
+    # Пытаемся повторно зарезервировать книгу
+    await expect_error(
+        reserve_book(pool, user.id, book.id)
+    )
+
+    # Второй экземпляр должен остаться свободным
+    available = await list_available_copies(pool, book.id)
+
+    assert second_copy in available
+
+    print("Повторное резервирование запрещено")
 
     await expect_error(
     archive_copy(pool, reservation.copy_id)

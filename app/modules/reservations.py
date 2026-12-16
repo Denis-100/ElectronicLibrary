@@ -1,6 +1,7 @@
 import asyncpg
 from datetime import datetime, timedelta, timezone
 from app.models import Reservation
+from app.modules.availability import is_copy_occupied
 
 async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reservation:
 
@@ -21,7 +22,7 @@ async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reserv
             )
 
             if not can_reserve:
-                raise ValueError("Читать не найден или недоступен")
+                raise ValueError("Читатель не найден или недоступен")
 
             book_exists = await conn.fetchval(
                 """
@@ -47,26 +48,29 @@ async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reserv
 
             now = datetime.now(timezone.utc)
 
+            already_reserved = await conn.fetchval(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM reservations r
+                    JOIN book_copies bc ON bc.id = r.copy_id
+                    WHERE r.user_id = $1
+                    AND bc.book_id = $2
+                    AND r.status = 'active'
+                    AND r.expires_at > $3
+                )
+                """,
+                user_id,
+                book_id,
+                now
+            )
+
+            if already_reserved:
+                raise ValueError("Вы уже зарезервировали эту книгу")
+
             for copy in copies:
                 copy_id = copy["id"]
 
-                occupied = await conn.fetchval(
-                    """
-                    SELECT EXISTS(
-                        SELECT 1 FROM loans
-                        WHERE copy_id = $1
-                        AND returned_at IS NULL
-                        )
-                    OR EXISTS(
-                        SELECT 1 FROM reservations
-                        WHERE copy_id = $1
-                        AND status = 'active'
-                        AND expires_at > $2
-                    )
-                    """,
-                    copy_id,
-                    now
-                )
+                occupied = await is_copy_occupied(conn, copy_id, now)
 
                 if occupied:
                     continue

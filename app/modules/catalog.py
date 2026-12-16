@@ -1,5 +1,7 @@
 import asyncpg
 from app.models import Book, BookCopy
+from datetime import datetime, timezone
+from app.modules.availability import is_copy_occupied
 
 async def get_book(pool: asyncpg.Pool, book_id: int) -> Book | None:
     if book_id <= 0:
@@ -59,8 +61,11 @@ async def add_book(pool: asyncpg.Pool, title: str, author: str,
     return Book(**dict(row))
 
 
-async def add_copy(pool: asyncpg.Pool, book_id: int, 
-                    inventory_number: str) -> BookCopy:
+async def add_copy(
+    pool: asyncpg.Pool,
+    book_id: int,
+    inventory_number: str
+) -> BookCopy:
 
     inventory_number = inventory_number.strip()
 
@@ -71,33 +76,35 @@ async def add_copy(pool: asyncpg.Pool, book_id: int,
         raise ValueError("Некорректный инвентарный номер")
 
     async with pool.acquire() as conn:
-        book_exist = await conn.fetchval(
-            """
-            SELECT EXISTS(
-                SELECT 1 FROM books
-                WHERE id = $1 AND is_active = TRUE)
-            """,
-            book_id
-        )
+        async with conn.transaction():
 
-        if not book_exist:
-            raise ValueError("Книга не найдена или архивирована")
-
-        try:
-            row = await conn.fetchrow(
+            book_exist = await conn.fetchval(
                 """
-                INSERT INTO book_copies (book_id, inventory_number)
-                VALUES ($1, $2)
-                RETURNING *
+                SELECT id FROM books
+                WHERE id = $1 AND is_active = TRUE
+                FOR UPDATE
                 """,
-                book_id,
-                inventory_number
+                book_id
             )
 
-        except asyncpg.UniqueViolationError:
-            raise ValueError("Инвентарный номер уже существует")
+            if book_exist is None:
+                raise ValueError("Книга не найдена или архивирована")
 
-        return BookCopy(**dict(row))
+            try:
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO book_copies (book_id, inventory_number)
+                    VALUES ($1, $2)
+                    RETURNING *
+                    """,
+                    book_id,
+                    inventory_number
+                )
+
+            except asyncpg.UniqueViolationError:
+                raise ValueError("Инвентарный номер уже существует")
+
+            return BookCopy(**dict(row))
 
 
 async def search_books(
@@ -392,21 +399,10 @@ async def archive_copy(
             if copy is None:
                 raise ValueError("Экземпляр не найден или уже архивирован")
 
-            occupied = await conn.fetchval(
-                """
-                SELECT EXISTS(
-                    SELECT 1 FROM loans
-                    WHERE copy_id = $1
-                    AND returned_at IS NULL
-                )
-                OR EXISTS(
-                    SELECT 1 FROM reservations
-                    WHERE copy_id = $1
-                    AND status = 'active'
-                    AND expires_at > NOW()
-                )
-                """,
-                copy_id
+            occupied = await is_copy_occupied(
+                conn,
+                copy_id,
+                datetime.now(timezone.utc)
             )
 
             if occupied:

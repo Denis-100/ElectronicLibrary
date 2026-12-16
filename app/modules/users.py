@@ -14,6 +14,18 @@ def validate_email(email: str) -> str:
     except ValidationError:
         raise ValueError("Некорректный адрес электронной почты")
 
+
+def validate_full_name(full_name: str) -> str:
+
+    full_name = full_name.strip()
+
+    if not full_name or len(full_name) > 150:
+        raise ValueError("Некорректное имя пользователя")
+
+    return full_name
+
+
+
 async def register_user(
         pool: asyncpg.Pool,
         full_name: str,
@@ -21,11 +33,8 @@ async def register_user(
         password: str
 ) -> User:
 
-    full_name = full_name.strip()
+    full_name = validate_full_name(full_name)
     email = validate_email(email)
-
-    if not full_name or len(full_name) > 150:
-        raise ValueError("Некорректное имя пользователя")
     
     if not 8 <= len(password) <= 128:
         raise ValueError("Пароль должен содержать от 8 до 128 символов")
@@ -148,14 +157,11 @@ async def update_user(
         email: str
 ) -> User:
 
-    full_name = full_name.strip()
+    full_name = validate_full_name(full_name)
     email = validate_email(email)
 
     if user_id <= 0:
         raise ValueError("Некорректный ID пользователя")
-
-    if not full_name or len(full_name) > 150:
-        raise ValueError("Некорректное имя пользователя")
 
     async with pool.acquire() as conn:
         try:
