@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-pydantic
+pydantic[email]
 asyncpg
 pwdlib[argon2]
 pytest

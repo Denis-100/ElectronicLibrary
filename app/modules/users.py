@@ -1,1 +1,307 @@
-"""Пользователи, регистрация, авторизация и роли."""
+import asyncio
+import asyncpg
+from pwdlib import PasswordHash
+from app.models import User
+from pydantic import EmailStr, TypeAdapter, ValidationError
+
+hasher = PasswordHash.recommended()
+email_adapter = TypeAdapter(EmailStr)
+
+
+def validate_email(email: str) -> str:
+    try:
+        return email_adapter.validate_python(email.strip()).lower()
+    except ValidationError:
+        raise ValueError("Некорректный адрес электронной почты")
+
+async def register_user(
+        pool: asyncpg.Pool,
+        full_name: str,
+        email: str,
+        password: str
+) -> User:
+
+    full_name = full_name.strip()
+    email = validate_email(email)
+
+    if not full_name or len(full_name) > 150:
+        raise ValueError("Некорректное имя пользователя")
+    
+    if not 8 <= len(password) <= 128:
+        raise ValueError("Пароль должен содержать от 8 до 128 символов")
+
+    password_hash = await asyncio.to_thread(hasher.hash, password)
+
+    async with pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO users (full_name, email, password_hash, role)
+                VALUES ($1, $2, $3, 'reader')
+                RETURNING *
+                """,
+                full_name,
+                email,
+                password_hash
+            )
+
+        except asyncpg.UniqueViolationError:
+            raise ValueError("Пользователь с таким email уже существует")
+
+    return User(**dict(row))
+
+
+async def authenticate_user(
+        pool: asyncpg.Pool,
+        email: str,
+        password: str
+) -> User:
+
+    email = validate_email(email)
+
+    if not 9 <= len(password) <= 128:
+        raise ValueError("Неверный email или пароль")
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM users WHERE email = $1", email
+        )
+
+    if row is None:
+        raise ValueError("Неверный email или пароль")
+
+    user = User(**dict(row))
+
+    valid_password = await asyncio.to_thread(hasher.verify, password, user.password_hash)
+
+    if not valid_password:
+        raise ValueError("Неверный email или пароль")
+
+    if not user.is_active:
+        raise ValueError("Учётная запись заблокирована")
+
+    return user
+
+
+async def get_user(
+        pool: asyncpg.Pool,
+        user_id: int
+) -> User | None:
+
+    if user_id <= 0:
+        raise ValueError("Некорректный ID пользователя")
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM users WHERE id = $1", user_id
+        )
+
+        if row is None:
+            return None
+
+        return User(**dict(row))
+
+
+async def list_users(
+    pool: asyncpg.Pool,
+    query: str = "",
+    role: str | None = None,
+    is_active: bool | None = None
+) -> list[User]:
+
+    query = query.strip()
+
+    if role is not None and role not in (
+        "reader", "librarian", "admin"
+    ):
+        raise ValueError("Некорректная роль")
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT * FROM users
+            WHERE (
+                full_name ILIKE $1
+                OR email ILIKE $1
+            )
+            AND (
+                $2::VARCHAR IS NULL
+                OR role = $2
+            )
+            AND (
+                $3::BOOLEAN IS NULL
+                OR is_active = $3
+            )
+            ORDER BY full_name, id
+            """,
+            f"%{query}%",
+            role,
+            is_active
+        )
+
+    return [User(**dict(row)) for row in rows]
+
+async def update_user(
+        pool: asyncpg.Pool,
+        user_id: int,
+        full_name: str,
+        email: str
+) -> User:
+
+    full_name = full_name.strip()
+    email = validate_email(email)
+
+    if user_id <= 0:
+        raise ValueError("Некорректный ID пользователя")
+
+    if not full_name or len(full_name) > 150:
+        raise ValueError("Некорректное имя пользователя")
+
+    async with pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                UPDATE users
+                SET full_name = $2,
+                    email = $3
+                WHERE id = $1 AND is_active = TRUE
+                RETURNING *
+                """,
+                user_id,
+                full_name,
+                email
+            )
+
+        except asyncpg.UniqueViolationError:
+            raise ValueError(
+                "Пользователь с таким email уже существует"
+            )
+
+    if row is None:
+        raise ValueError(
+            "Пользователь не найден или заблокирован"
+        )
+
+    return User(**dict(row))
+
+
+async def _change_user_access(
+    pool: asyncpg.Pool,
+    admin_id: int,
+    user_id: int,
+    role: str | None = None,
+    is_active: bool | None = None
+) -> User:
+
+    if admin_id <= 0 or user_id <= 0:
+        raise ValueError("Некорректный ID пользователя")
+
+    if role is not None and role not in ("reader", "librarian", "admin"):
+        raise ValueError("Некорректная роль")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(20261216)"
+            )
+
+            rows = await conn.fetch(
+                """
+                SELECT * FROM users
+                WHERE id = ANY($1::INTEGER[])
+                ORDER BY id
+                FOR UPDATE
+                """,
+                [admin_id, user_id]
+            )
+
+            users = {row["id"]: row for row in rows}
+
+            admin = users.get(admin_id)
+            user = users.get(user_id)
+
+            if admin is None or not admin["is_active"] or admin["role"] != "admin":
+                raise ValueError("Недостаточно прав")
+
+            if user is None:
+                raise ValueError("Пользователь не найден")
+
+            new_role = user["role"] if role is None else role
+
+            new_active = user["is_active"] if is_active is None else is_active
+
+            if user["role"] == "admin" and user["is_active"] and (new_role != "admin" or not new_active):
+                another_admin = await conn.fetchval(
+                    """
+                    SELECT EXISTS(
+                        SELECT 1 FROM users
+                        WHERE role = 'admin'
+                        AND is_active = TRUE
+                        AND id != $1
+                    )
+                    """,
+                    user_id
+                )
+
+                if not another_admin:
+                    raise ValueError("Нельзя лишить прав последнего администратора")
+                
+            row = await conn.fetchrow(
+                """
+                UPDATE users
+                SET role = $2, is_active = $3
+                WHERE id = $1
+                RETURNING *
+                """,
+                user_id,
+                new_role,
+                new_active
+            )
+
+            if not new_active or new_role != "reader":
+                await conn.execute(
+                    """
+                    UPDATE reservations
+                    SET status = CASE
+                        WHEN expires_at <= clock_timestamp()
+                            THEN 'expired'
+                        ELSE 'cancelled'
+                    END
+                    WHERE user_id = $1
+                    AND status = 'active'
+                    """,
+                    user_id
+                )
+
+            return User(**dict(row))
+
+
+async def set_user_role(
+    pool: asyncpg.Pool,
+    admin_id: int,
+    user_id: int,
+    role: str
+) -> User:
+
+    return await _change_user_access(
+        pool,
+        admin_id,
+        user_id,
+        role=role
+    )
+
+
+async def set_user_active(
+    pool: asyncpg.Pool,
+    admin_id: int,
+    user_id: int,
+    is_active: bool
+) -> User:
+
+    return await _change_user_access(
+        pool,
+        admin_id,
+        user_id,
+        is_active=is_active
+    )

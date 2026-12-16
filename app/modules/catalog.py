@@ -102,10 +102,14 @@ async def add_copy(pool: asyncpg.Pool, book_id: int,
 
 async def search_books(
     pool: asyncpg.Pool,
-    query: str = ""
+    query: str = "",
+    genre_id: int | None = None
 ) -> list[Book]:
 
     query = query.strip()
+
+    if genre_id is not None and genre_id <= 0:
+        raise ValueError("Некорректный ID жанра")
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(
@@ -116,12 +120,18 @@ async def search_books(
                 title ILIKE $1
                 OR author ILIKE $1
             )
+            AND (
+                $2::INTEGER IS NULL
+                OR genre_id = $2
+            )
             ORDER BY title, id
             """,
-            f"%{query}%"
+            f"%{query}%",
+            genre_id
         )
 
     return [Book(**dict(row)) for row in rows]
+
 
 async def list_available_copies(
     pool: asyncpg.Pool,
@@ -157,3 +167,259 @@ async def list_available_copies(
         )
 
     return [BookCopy(**dict(row)) for row in rows]
+
+
+async def update_book(
+        pool: asyncpg.Pool,
+        book_id: int,
+        title: str,
+        author: str,
+        genre_id: int,
+        publication_year: int | None = None,
+        description: str | None = None
+        ) -> Book:
+
+    book = Book(
+        id=book_id,
+        title=title,
+        author=author,
+        genre_id=genre_id,
+        publication_year=publication_year,
+        description=description
+    )
+
+    async with pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                UPDATE books
+                SET title = $2,
+                    author = $3,
+                    genre_id = $4,
+                    publication_year = $5,
+                    description = $6
+                WHERE id = $1 AND is_active = TRUE
+                RETURNING *
+                """,
+                book.id,
+                book.title,
+                book.author,
+                book.genre_id,
+                book.publication_year,
+                book.description
+            )
+
+        except asyncpg.ForeignKeyViolationError:
+            raise ValueError("Указанный жанр не существует!")
+
+    if row is None:
+        raise ValueError("Книга не найдена или архивирована")
+
+    return Book(**dict(row))
+
+
+async def archive_book(
+    pool: asyncpg.Pool,
+    book_id: int
+    ) -> Book:
+
+    if book_id <= 0:
+        raise ValueError("Некорректный ID книги")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            book = await conn.fetchrow(
+                """
+                SELECT * FROM books
+                WHERE id = $1 AND is_active = TRUE
+                FOR UPDATE
+                """,
+                book_id
+            )
+
+            if book is None:
+                raise ValueError("Книга не найдена или уже архивирована")
+
+            occupied = await conn.fetchval(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM loans l
+                    JOIN book_copies bc ON bc.id = l.copy_id
+                    WHERE bc.book_id = $1
+                    AND l.returned_at IS NULL
+                )
+                OR EXISTS(
+                    SELECT 1 FROM reservations r
+                    JOIN book_copies bc ON bc.id = r.copy_id
+                    WHERE bc.book_id = $1
+                    AND r.status = 'active'
+                    AND r.expires_at > NOW()
+                )
+                """,
+                book_id
+            )
+
+            if occupied:
+                raise ValueError(
+                    "Нельзя архивировать книгу с активными выдачами или резервами"
+                )
+
+            row = await conn.fetchrow(
+                """
+                UPDATE books
+                SET is_active = FALSE
+                WHERE id = $1
+                RETURNING *
+                """,
+                book_id
+            )
+
+            return Book(**dict(row))
+
+
+async def get_copy(
+        pool: asyncpg.Pool,
+        copy_id: int
+        ) -> BookCopy | None:
+
+    if copy_id <= 0:
+        raise ValueError("Некорректный ID экземпляра")
+
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM book_copies WHERE id = $1",
+            copy_id
+        )
+
+    if row is None:
+        return None
+
+    return BookCopy(**dict(row))
+
+
+async def list_copies(
+        pool: asyncpg.Pool,
+        query: str = "",
+        book_id: int | None = None,
+        is_active: bool | None = None
+) -> list[BookCopy]:
+
+    query = query.strip()
+
+    if book_id is not None and book_id <= 0:
+        raise ValueError("Некорректный ID книги")
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT * FROM book_copies
+            WHERE inventory_number ILIKE $1
+            AND (
+                $2::INTEGER IS NULL
+                OR book_id = $2
+            )
+            AND (
+                $3::BOOLEAN IS NULL
+                OR is_active = $3
+            )
+            ORDER BY id
+            """,
+            f"%{query}%",
+            book_id,
+            is_active
+        )
+
+    return [BookCopy(**dict(row)) for row in rows]
+
+
+async def update_copy(
+        pool: asyncpg.Pool,
+        copy_id: int,
+        inventory_number: str
+) -> BookCopy:
+
+    inventory_number = inventory_number.strip()
+
+    if copy_id <= 0:
+        raise ValueError("Некорректный ID экземпляра")
+
+    if not inventory_number or len(inventory_number) > 50:
+        raise ValueError("Некорректный инвентарный номер")
+
+    async with pool.acquire() as conn:
+        try:
+            row = await conn.fetchrow(
+                """
+                UPDATE book_copies
+                SET inventory_number = $2
+                WHERE id = $1 AND is_active = TRUE
+                RETURNING *
+                """,
+                copy_id,
+                inventory_number
+            )
+
+        except asyncpg.UniqueViolationError:
+            raise ValueError("Инвентарный номер уже существует")
+
+    if row is None:
+        raise ValueError("Экземпляр не найден или архивирован")
+
+    return BookCopy(**dict(row))
+
+
+async def archive_copy(
+        pool: asyncpg.Pool,
+        copy_id: int
+) -> BookCopy:
+
+    if copy_id <= 0:
+        raise ValueError("Некорректный ID экземпляра")
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+
+            copy = await conn.fetchrow(
+                """
+                SELECT * FROM book_copies
+                WHERE id = $1 AND is_active = TRUE
+                FOR UPDATE
+                """,
+                copy_id
+            )
+
+            if copy is None:
+                raise ValueError("Экземпляр не найден или уже архивирован")
+
+            occupied = await conn.fetchval(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM loans
+                    WHERE copy_id = $1
+                    AND returned_at IS NULL
+                )
+                OR EXISTS(
+                    SELECT 1 FROM reservations
+                    WHERE copy_id = $1
+                    AND status = 'active'
+                    AND expires_at > NOW()
+                )
+                """,
+                copy_id
+            )
+
+            if occupied:
+                raise ValueError("Нельзя архивировать занятый экземпляр")
+
+            row = await conn.fetchrow(
+                """
+                UPDATE book_copies
+                SET is_active = FALSE
+                WHERE id = $1
+                RETURNING *
+                """,
+                copy_id
+            )
+
+            return BookCopy(**dict(row))

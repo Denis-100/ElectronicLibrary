@@ -1,14 +1,30 @@
 import asyncio
+from uuid import uuid4
+from secrets import token_urlsafe
 from pwdlib import PasswordHash
+
 from app.database import create_pool
-from app.modules.catalog import add_book, add_copy, get_book, search_books, list_available_copies
+
+from app.modules.catalog import (add_book, add_copy, get_book, search_books, list_available_copies,
+                                update_book, archive_book, get_copy, list_copies, update_copy, archive_copy)
 from app.modules.reservations import reserve_book, cancel_reservation, expire_reservations
 from app.modules.loans import issue_book, return_book, calculate_overdue_days, list_active_loans
+from app.modules.users import (register_user, authenticate_user, get_user, list_users, update_user, 
+                                set_user_role, set_user_active, validate_email)
+
 
 from app.models import Genre, Book, BookCopy
 from pydantic import ValidationError
 
+async def expect_error(operation):
+    try:
+        await operation
+    except ValueError as e:
+        print("Ожидаемый отказ:", e)
+    else:
+        raise AssertionError("Операция должна была завершиться ошибкой")
 
+    
 def main():
     genre = Genre(
         id=1,
@@ -118,7 +134,10 @@ async def demo_catalog():
         for item in copies:
             print(item.inventory_number)
 
+
         await demo_reservations(pool, book.id)
+        await demo_crud(pool, genre_id)
+        await demo_users(pool, genre_id)
 
     finally:
         await pool.close()
@@ -372,6 +391,271 @@ async def demo_loans(pool, book_id: int, user_ids: list[int]):
     await return_book(pool, loan.id, staff_id)
 
     print("Дополнительные проверки пройдены")
+
+
+async def demo_crud(pool, genre_id: int):
+
+    print("\nПроверка CRUD:")
+
+    book = await add_book(pool, "Тестовая книга", "Автор", genre_id, 2000)
+
+    book = await update_book(pool, book.id, "Новое название", "Новый автор", genre_id, 2010)
+
+    assert book.title == "Новое название"
+    assert book.publication_year == 2010
+    print(f"Книга отредактирована: {book.title}")
+
+    books = await search_books(
+        pool, "Новое название", genre_id
+    )
+
+    assert any(item.id == book.id for item in books)
+    print("Поиск и фильтрация книг работают")
+
+    book_copy = await add_copy(
+        pool, book.id, f"CRUD-{book.id}"
+    )
+
+    found_copy = await get_copy(pool, book_copy.id)
+    assert found_copy == book_copy
+    print("Экземпляр найден")
+
+    book_copy = await update_copy(
+        pool, book_copy.id, f"CRUD-NEW-{book.id}"
+    )
+
+    copies = await list_copies(
+        pool, "CRUD-NEW", book.id, True
+    )
+
+    assert book_copy in copies
+    print("Редактирование и фильтрация экземпляров работают")
+
+    archived_copy = await archive_copy(pool, book_copy.id)
+
+    print("\nОтрицательные проверки CRUD:")
+
+    # Повторный инвентарный номер
+    await expect_error(
+        add_copy(pool, book.id, book_copy.inventory_number)
+    )
+
+    # Некорректный ID
+    await expect_error(
+        get_copy(pool, 0)
+    )
+
+    # Несуществующий жанр
+    async with pool.acquire() as conn:
+        invalid_genre_id = await conn.fetchval(
+            "SELECT COALESCE(MAX(id), 0) + 1 FROM genres"
+        )
+
+    await expect_error(
+        update_book(
+            pool, book.id, book.title,
+            book.author, invalid_genre_id
+        )
+    )
+
+    # Проверяем, что неудачное изменение не повредило данные
+    assert await get_book(pool, book.id) == book
+
+    assert not archived_copy.is_active
+    assert not await list_available_copies(pool, book.id)
+    print("Экземпляр архивирован")
+
+    archived_book = await archive_book(pool, book.id)
+
+    assert not archived_book.is_active
+
+    books = await search_books(pool, "Новое название")
+    assert not any(item.id == book.id for item in books)
+
+    print("Книга архивирована")
+    print("ID архивированной книги:", book.id)
+
+    print("Все CRUD-проверки пройдены")
+
+
+async def demo_users(pool, genre_id: int):
+
+    print("\nПроверка модуля пользователей:")
+
+    suffix = uuid4().hex[:12]
+    password = token_urlsafe(24)
+
+    user = await register_user(
+        pool,
+        "Тестовый читатель",
+        f"reader-{suffix}@example.com",
+        password
+    )
+
+    assert user.role == "reader"
+    assert user.password_hash != password
+    print("Регистрация работает")
+
+    authenticated = await authenticate_user(
+        pool, user.email, password
+    )
+
+    assert authenticated.id == user.id
+    print("Авторизация работает")
+
+    found_user = await get_user(pool, user.id)
+    assert found_user == user
+    print("Получение пользователя работает")
+
+    users = await list_users(
+        pool, query=user.email,
+        role="reader", is_active=True
+    )
+
+    assert user in users
+    print("Поиск и фильтрация работают")
+
+    user = await update_user(
+        pool,
+        user.id,
+        "Обновлённое имя",
+        f"updated-{suffix}@example.com"
+    )
+
+    assert user.full_name == "Обновлённое имя"
+    print("Редактирование работает")
+
+    # Создание тестового администратора
+    admin = await register_user(
+        pool,
+        "Тестовый администратор",
+        f"admin-{suffix}@example.com",
+        token_urlsafe(24)
+    )
+
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE users SET role = 'admin' WHERE id = $1",
+            admin.id
+        )
+
+    # Изменение роли
+    user = await set_user_role(
+        pool, admin.id, user.id, "librarian"
+    )
+
+    assert user.role == "librarian"
+    print("Изменение роли работает")
+
+    user = await set_user_role(
+        pool, admin.id, user.id, "reader"
+    )
+
+    # Создание резервирования
+    book = await add_book(
+        pool, "Проверка блокировки", "Автор", genre_id
+    )
+
+    await add_copy(
+        pool, book.id, f"USER-{suffix}"
+    )
+
+    reservation = await reserve_book(
+        pool, user.id, book.id
+    )
+
+    await expect_error(
+    archive_copy(pool, reservation.copy_id)
+    )
+
+    await expect_error(
+        archive_book(pool, book.id)
+    )
+
+    found_book = await get_book(pool, book.id)
+    found_copy = await get_copy(pool, reservation.copy_id)
+
+    assert found_book is not None
+    assert found_copy is not None
+
+    assert found_book.is_active
+    assert found_copy.is_active
+
+    # Блокировка пользователя
+    user = await set_user_active(
+        pool, admin.id, user.id, False
+    )
+
+    assert not user.is_active
+    print("Блокировка работает")
+
+    async with pool.acquire() as conn:
+        status = await conn.fetchval(
+            "SELECT status FROM reservations WHERE id = $1",
+            reservation.id
+        )
+
+    assert status == "cancelled"
+    print("Резерв заблокированного читателя отменён")
+
+    # Попытка входа заблокированного пользователя
+    try:
+        await authenticate_user(pool, user.email, password)
+    except ValueError as e:
+        print("Вход запрещён:", e)
+    else:
+        raise AssertionError("Заблокированный пользователь вошёл")
+
+    # Разблокировка
+    user = await set_user_active(
+        pool, admin.id, user.id, True
+    )
+
+    assert user.is_active
+    print("Разблокировка работает")
+
+    print("Все проверки модуля пользователей пройдены")
+
+
+    print("\nДополнительные проверки пользователей:")
+
+    try:
+        await register_user(
+            pool, "Другой читатель", user.email, password
+        )
+    except ValueError as e:
+        print("Повторный email:", e)
+    else:
+        raise AssertionError("Разрешена регистрация с одинаковым email")
+
+    try:
+        await authenticate_user(pool, user.email, password + "123")
+    except ValueError as e:
+        print("Неправильный пароль:", e)
+    else:
+        raise AssertionError("Разрешён вход с неправильным паролем")
+
+    try:
+        validate_email("incorrect@domain")
+    except ValueError as e:
+        print("Некорректный email:", e)
+    else:
+        raise AssertionError("Принят некорректный email")
+
+    try:
+        await set_user_role(pool, user.id, user.id, "admin")
+    except ValueError as e:
+        print("Повышение собственных прав:", e)
+    else:
+        raise AssertionError("Читатель смог назначить себя администратором")
+
+    found_user = await get_user(pool, user.id)
+
+    assert found_user is not None
+    assert found_user.role == "reader"
+
+    print("Дополнительные проверки пройдены")
+
 
 if __name__ == "__main__":
     main()
