@@ -1,0 +1,147 @@
+* {
+    box-sizing: border-box;
+}
+
+.page {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: Arial, sans-serif;
+    background-color: #f5f5f5;
+    color: #222;
+}
+
+.container {
+    width: 92%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.header {
+    background-color: #263445;
+    color: white;
+    padding: 20px 0;
+}
+
+.header__container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.header__logo {
+    color: white;
+    text-decoration: none;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.navigation__link {
+    color: white;
+    text-decoration: none;
+}
+
+.navigation__link--active {
+    text-decoration: underline;
+}
+
+.main {
+    flex: 1;
+    padding: 30px 0;
+}
+
+.search {
+    display: flex;
+    gap: 10px;
+}
+
+.search__input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.button--primary {
+    background-color: #263445;
+    color: white;
+}
+
+.button--primary:hover {
+    background-color: #3c4e63;
+}
+
+.footer {
+    padding: 15px 0;
+    background-color: #263445;
+    color: white;
+}
+
+.catalog__books {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.book-card {
+    padding: 20px;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+}
+
+.book-card__title {
+    margin: 0 0 12px;
+    font-size: 20px;
+}
+
+.book-card__author {
+    color: #555;
+}
+
+.book-card__year {
+    color: #777;
+    font-size: 14px;
+}
+
+.auth-form__input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    max-width: 180px;
+}
+
+.account__name {
+    margin-right: 10px;
+}
+
+.book-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.book-form__input {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    max-width: 100%;
+}

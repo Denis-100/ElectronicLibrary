@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Панель библиотекаря</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/staff.js" defer></script>
+</head>
+<body class="page">
+
+    <header class="header">
+        <div class="header__container container">
+            <a class="header__logo" href="/">
+                Электронная библиотека
+            </a>
+
+            <nav class="navigation">
+                <a class="navigation__link" href="/">Каталог</a>
+                <a class="navigation__link navigation__link--active" href="/staff">
+                    Панель библиотекаря
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main container">
+
+        <h1>Панель библиотекаря</h1>
+
+        <p id="staffMessage" role="status"></p>
+
+        <section class="staff" id="staffPanel" hidden>
+
+            <h2 id="formTitle">Добавление книги</h2>
+
+            <form class="book-form" id="bookForm">
+
+                <input class="book-form__input" id="title"
+                    placeholder="Название" required>
+
+                <input class="book-form__input" id="author"
+                    placeholder="Автор" required>
+
+                <input class="book-form__input" id="genre"
+                    type="number" min="1"
+                    placeholder="ID жанра" required>
+
+                <input class="book-form__input" id="year"
+                    type="number" min="1" max="32767"
+                    placeholder="Год издания">
+
+                <button class="button button--primary" type="submit">
+                    Сохранить
+                </button>
+
+                <button class="button" type="reset">
+                    Сбросить
+                </button>
+
+            </form>
+
+            <h2>Список книг</h2>
+
+            <div class="catalog__books" id="staffBooks"></div>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            Электронная библиотека — 2026
+        </div>
+    </footer>
+
+</body>
+</html>

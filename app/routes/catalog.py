@@ -1,0 +1,121 @@
+from fastapi import APIRouter, Request, HTTPException
+
+from app.modules.catalog import search_books, get_book, list_available_copies
+from app.routes.auth import require_reader, require_staff
+from app.modules.reservations import reserve_book
+from app.modules.catalog import add_book, update_book
+from pydantic import BaseModel
+
+router = APIRouter(prefix="/api/books", tags=["Каталог"])
+
+
+class BookCreateRequest(BaseModel):
+    title: str
+    author: str
+    genre_id: int
+    publication_year: int | None = None
+
+
+@router.get("")
+async def get_books(
+    request: Request,
+    query: str = "",
+    genre_id: int | None = None
+):
+    pool = request.app.state.pool
+
+    return await search_books(pool, query, genre_id)
+
+
+@router.post("/{book_id}/reserve", status_code=201)
+async def reserve(request: Request, book_id: int):
+
+    user = await require_reader(request)
+    pool = request.app.state.pool
+
+    try:
+        reservation = await reserve_book(
+            pool,
+            user.id,
+            book_id
+        )
+
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
+
+    return reservation
+
+@router.post("", status_code=201)
+async def create_book(
+    request: Request,
+    data: BookCreateRequest
+):
+
+    await require_staff(request)
+
+    pool = request.app.state.pool
+
+    try:
+        book = await add_book(
+            pool,
+            data.title,
+            data.author,
+            data.genre_id,
+            data.publication_year
+        )
+
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
+
+    return book
+
+@router.get("/{book_id}")
+async def get_book_by_id(request: Request, book_id: int):
+    pool = request.app.state.pool
+
+    if book_id <= 0:
+        raise HTTPException(400, "Некорректный ID")
+
+    book = await get_book(pool, book_id)
+
+    if book is None or not book.is_active:
+        raise HTTPException(404, "Книга не найдена")
+
+    return book
+
+
+@router.get("/{book_id}/availability")
+async def get_availability(request: Request, book_id: int):
+    book = await get_book_by_id(request, book_id)
+
+    pool = request.app.state.pool
+    copies = await list_available_copies(pool, book.id)
+
+    return {"available_count": len(copies)}
+
+
+@router.put("/{book_id}")
+async def edit_book(
+    request: Request,
+    book_id: int,
+    data: BookCreateRequest
+):
+    await require_staff(request)
+
+    pool = request.app.state.pool
+
+    book = await get_book_by_id(request, book_id)
+
+    try:
+        return await update_book(
+            pool,
+            book_id,
+            data.title,
+            data.author,
+            data.genre_id,
+            data.publication_year,
+            book.description
+        )
+
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
