@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Электронная библиотека</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/export.js" defer></script>
     <script src="/static/js/catalog.js" defer></script>
     <script src="/static/js/auth.js" defer></script>
 </head>
@@ -111,6 +112,20 @@
                 </button>
 
             </form>
+
+            <div class="export-actions">
+
+                <button class="button" id="exportAll">
+                    Скачать весь каталог
+                </button>
+
+                <button class="button" id="exportFiltered">
+                    Скачать результаты поиска
+                </button>
+
+            </div>
+
+<p id="exportMessage" role="status"></p>
 
             <p class="catalog__message" id="message" role="status"></p>
 

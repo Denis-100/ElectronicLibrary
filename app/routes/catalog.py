@@ -4,6 +4,9 @@ from app.modules.catalog import search_books, get_book, list_available_copies
 from app.routes.auth import require_reader, require_staff
 from app.modules.reservations import reserve_book
 from app.modules.catalog import add_book, update_book
+from app.modules.export import create_csv, export_filename
+
+
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/books", tags=["Каталог"])
@@ -95,6 +98,74 @@ async def get_genres(request: Request):
 
     return [dict(row) for row in rows]
 
+@router.get("/export")
+async def export_books(
+    request: Request,
+    query: str = "",
+    genre_id: int | None = None,
+    publication_year: int | None = None,
+    available: bool | None = None,
+    sort_by: str = "title",
+    sort_order: str = "asc"
+):
+    try:
+        books = await search_books(
+            request.app.state.pool,
+            query,
+            genre_id,
+            publication_year,
+            available,
+            sort_by,
+            sort_order
+        )
+
+        genres = await get_genres(request)
+
+        genre_names = {
+            genre["id"]: genre["name"]
+            for genre in genres
+        }
+
+        headers = [
+            "ID",
+            "Название",
+            "Автор",
+            "Жанр",
+            "Год издания"
+        ]
+
+        rows = [
+            [
+                book.id,
+                book.title,
+                book.author,
+                genre_names.get(book.genre_id, ""),
+                book.publication_year
+            ]
+            for book in books
+        ]
+
+        is_filtered = (
+            bool(query.strip())
+            or genre_id is not None
+            or publication_year is not None
+            or available is not None
+        )
+
+        prefix = "catalog_filtered" if is_filtered else "catalog_full"
+
+        return create_csv(
+            export_filename(prefix), headers, rows
+        )
+
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
+
+    except Exception:
+        raise HTTPException(
+            500, "Не удалось сформировать CSV"
+        )
+
 @router.get("/{book_id}")
 async def get_book_by_id(request: Request, book_id: int):
     pool = request.app.state.pool
@@ -109,7 +180,6 @@ async def get_book_by_id(request: Request, book_id: int):
 
     return book
 
-
 @router.get("/{book_id}/availability")
 async def get_availability(request: Request, book_id: int):
     book = await get_book_by_id(request, book_id)
@@ -118,7 +188,6 @@ async def get_availability(request: Request, book_id: int):
     copies = await list_available_copies(pool, book.id)
 
     return {"available_count": len(copies)}
-
 
 @router.put("/{book_id}")
 async def edit_book(

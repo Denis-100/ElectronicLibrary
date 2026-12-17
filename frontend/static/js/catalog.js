@@ -211,3 +211,19 @@ resetFilters.addEventListener("click", () => {
 
 loadGenres()
 loadBooks()
+
+const exportMessage = document.getElementById("exportMessage")
+
+document.getElementById("exportAll").addEventListener("click", () => {
+    downloadCsv("/api/books/export", exportMessage)
+})
+
+document.getElementById("exportFiltered").addEventListener("click", () => {
+    if (!searchForm.reportValidity()) {
+        return
+    }
+
+    const params = getSearchParams()
+
+    downloadCsv(`/api/books/export?${params}`, exportMessage)
+})

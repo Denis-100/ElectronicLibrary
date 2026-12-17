@@ -192,3 +192,19 @@ setInterval(() => {
         loadStatistics()
     }
 }, 15000)
+
+document.getElementById("exportAnalytics").addEventListener("click", () => {
+    const exportMessage = document.getElementById("exportMessage")
+
+    if (!periodForm.reportValidity() || startDate.value > endDate.value) {
+        exportMessage.textContent = "Некорректный период"
+        return
+    }
+
+    const params = new URLSearchParams({
+        start_date: startDate.value,
+        end_date: endDate.value,
+    })
+
+    downloadCsv(`/api/analytics/export?${params}`, exportMessage)
+})
