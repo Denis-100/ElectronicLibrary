@@ -8,6 +8,9 @@ from app.modules.catalog import (add_book, add_copy, list_available_copies, get_
 from app.modules.reservations import reserve_book
 from app.models import Reservation
 from app.modules.analytics import get_statistics
+from app.modules.action_logs import get_action_logs, record_action
+from app.modules.reservations import cancel_reservation
+from app.modules.loans import issue_book, return_book
 
 def test_duplicate_reservation():
 
@@ -356,5 +359,125 @@ def test_analytics():
                 await get_statistics(
                     pool, date(2026, 12, 31), date(2026, 12, 1)
                 )
+
+    asyncio.run(scenario())
+
+def test_action_logs():
+
+    async def scenario():
+
+        async with temporary_database() as pool:
+
+            reader = await register_user(
+                pool, "Читатель",
+                "reader@example.com", "TestPassword123"
+            )
+
+            staff = await register_user(
+                pool, "Библиотекарь",
+                "staff@example.com", "TestPassword123"
+            )
+
+            async with pool.acquire() as conn:
+
+                await conn.execute(
+                    "UPDATE users SET role = 'librarian' WHERE id = $1",
+                    staff.id
+                )
+
+                genre_id = await conn.fetchval(
+                    "INSERT INTO genres(name) VALUES ('Фантастика') RETURNING id"
+                )
+
+            book = await add_book(
+                pool, "1984", "Джордж Оруэлл",
+                genre_id, actor_id=staff.id
+            )
+
+            await update_book(
+                pool, book.id, "Новое название",
+                book.author, genre_id, actor_id=staff.id
+            )
+
+            copy = await add_copy(pool, book.id, "LOG-001")
+
+            reservation = await reserve_book(
+                pool, reader.id, book.id
+            )
+
+            await cancel_reservation(
+                pool, reader.id, reservation.id
+            )
+
+            loan = await issue_book(
+                pool, reader.id, copy.id, staff.id
+            )
+
+            await return_book(pool, loan.id, staff.id)
+
+            await archive_book(
+                pool, book.id, actor_id=staff.id
+            )
+
+            logs = await get_action_logs(pool)
+
+            actions = {log["action"] for log in logs}
+
+            assert {
+                "register",
+                "create_book",
+                "update_book",
+                "reserve_book",
+                "cancel_reservation",
+                "issue_book",
+                "return_book",
+                "archive_book"
+            }.issubset(actions)
+
+            updates = await get_action_logs(
+                pool,
+                action="update_book",
+                user_id=staff.id,
+                result="success"
+            )
+
+            assert len(updates) == 1
+            assert updates[0]["old_values"]["title"] == "1984"
+            assert updates[0]["new_values"]["title"] == "Новое название"
+
+            returns = await get_action_logs(
+                pool, action="return_book"
+            )
+
+            assert returns[0]["old_values"]["returned_at"] is None
+            assert returns[0]["new_values"]["returned_at"] is not None
+
+            await record_action(
+                pool,
+                action="login",
+                entity_type="user",
+                entity_id=None,
+                user_id=None,
+                result="failure"
+            )
+
+            failures = await get_action_logs(
+                pool, result="failure"
+            )
+
+            assert len(failures) == 1
+            assert failures[0]["action"] == "login"
+
+            registrations = await get_action_logs(
+                pool, action="register"
+            )
+
+            for log in registrations:
+                assert "password_hash" not in log["new_values"]
+                assert "password" not in log["new_values"]
+
+            assert await get_action_logs(
+                pool, action="unknown"
+            ) == []
 
     asyncio.run(scenario())

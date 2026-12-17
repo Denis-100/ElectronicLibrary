@@ -5,7 +5,8 @@ from app.routes.auth import require_reader, require_staff
 from app.modules.reservations import reserve_book
 from app.modules.catalog import add_book, update_book
 from app.modules.export import create_csv, export_filename
-
+from app.modules.action_logs import record_action
+from app.modules.catalog import archive_book
 
 from pydantic import BaseModel
 
@@ -52,6 +53,30 @@ async def reserve(request: Request, book_id: int):
     pool = request.app.state.pool
 
     try:
+        return await reserve_book(
+            pool,
+            user.id,
+            book_id
+        )
+
+    except ValueError as e:
+
+        await record_action(
+            pool,
+            action="reserve_book",
+            entity_type="book",
+            entity_id=book_id,
+            user_id=user.id,
+            result="failure",
+            details=str(e)
+        )
+
+        raise HTTPException(400, detail=str(e))
+
+    user = await require_reader(request)
+    pool = request.app.state.pool
+
+    try:
         reservation = await reserve_book(
             pool,
             user.id,
@@ -68,24 +93,32 @@ async def create_book(
     request: Request,
     data: BookCreateRequest
 ):
-
-    await require_staff(request)
-
+    user = await require_staff(request)
     pool = request.app.state.pool
 
     try:
-        book = await add_book(
+        return await add_book(
             pool,
             data.title,
             data.author,
             data.genre_id,
-            data.publication_year
+            data.publication_year,
+            actor_id=user.id
         )
 
     except ValueError as e:
-        raise HTTPException(400, detail=str(e))
 
-    return book
+        await record_action(
+            pool,
+            action="create_book",
+            entity_type="book",
+            entity_id=None,
+            user_id=user.id,
+            result="failure",
+            details=str(e)
+        )
+
+        raise HTTPException(400, detail=str(e))
 
 @router.get("/genres")
 async def get_genres(request: Request):
@@ -195,13 +228,12 @@ async def edit_book(
     book_id: int,
     data: BookCreateRequest
 ):
-    await require_staff(request)
-
+    user = await require_staff(request)
     pool = request.app.state.pool
 
-    book = await get_book_by_id(request, book_id)
-
     try:
+        book = await get_book_by_id(request, book_id)
+
         return await update_book(
             pool,
             book_id,
@@ -209,8 +241,52 @@ async def edit_book(
             data.author,
             data.genre_id,
             data.publication_year,
-            book.description
+            book.description,
+            actor_id=user.id
+        )
+
+    except (ValueError, HTTPException) as e:
+
+        details = e.detail if isinstance(e, HTTPException) else str(e)
+
+        await record_action(
+            pool,
+            action="update_book",
+            entity_type="book",
+            entity_id=book_id,
+            user_id=user.id,
+            result="failure",
+            details=str(details)
+        )
+
+        if isinstance(e, HTTPException):
+            raise
+
+        raise HTTPException(400, detail=details)
+
+@router.post("/{book_id}/archive")
+async def archive(request: Request, book_id: int):
+
+    user = await require_staff(request)
+    pool = request.app.state.pool
+
+    try:
+        return await archive_book(
+            pool,
+            book_id,
+            actor_id=user.id
         )
 
     except ValueError as e:
+
+        await record_action(
+            pool,
+            action="archive_book",
+            entity_type="book",
+            entity_id=book_id,
+            user_id=user.id,
+            result="failure",
+            details=str(e)
+        )
+
         raise HTTPException(400, detail=str(e))

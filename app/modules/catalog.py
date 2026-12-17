@@ -2,6 +2,7 @@ import asyncpg
 from app.models import Book, BookCopy
 from datetime import datetime, timezone
 from app.modules.availability import is_copy_occupied
+from app.modules.action_logs import record_action
 
 async def get_book(pool: asyncpg.Pool, book_id: int) -> Book | None:
     if book_id <= 0:
@@ -19,26 +20,33 @@ async def get_book(pool: asyncpg.Pool, book_id: int) -> Book | None:
     return Book(**dict(row))
 
 
-async def add_book(pool: asyncpg.Pool, title: str, author: str, 
-                    genre_id: int, publication_year: int | None = None) -> Book:
+async def add_book(
+    pool: asyncpg.Pool,
+    title: str,
+    author: str,
+    genre_id: int,
+    publication_year: int | None = None,
+    actor_id: int | None = None
+) -> Book:
 
     title = title.strip()
     author = author.strip()
 
     if not title or len(title) > 255:
         raise ValueError("Некорректное название книги")
-    
+
     if not author or len(author) > 255:
         raise ValueError("Некорректное имя автора")
-    
+
     if genre_id <= 0:
         raise ValueError("Некорректный ID жанра")
-    
+
     if publication_year is not None:
         if not 1 <= publication_year <= 32767:
             raise ValueError("Некорректный год издания")
 
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
+
         genre_exist = await conn.fetchval(
             "SELECT EXISTS(SELECT 1 FROM genres WHERE id = $1)",
             genre_id
@@ -49,7 +57,9 @@ async def add_book(pool: asyncpg.Pool, title: str, author: str,
 
         row = await conn.fetchrow(
             """
-            INSERT INTO books (title, author, genre_id, publication_year)
+            INSERT INTO books (
+                title, author, genre_id, publication_year
+            )
             VALUES ($1, $2, $3, $4)
             RETURNING *
             """,
@@ -58,8 +68,19 @@ async def add_book(pool: asyncpg.Pool, title: str, author: str,
             genre_id,
             publication_year
         )
-    return Book(**dict(row))
 
+        book = Book(**dict(row))
+
+        await record_action(
+            conn,
+            action="create_book",
+            entity_type="book",
+            entity_id=book.id,
+            user_id=actor_id,
+            new_values=book.model_dump(mode="json")
+        )
+
+        return book
 
 async def add_copy(
     pool: asyncpg.Pool,
@@ -234,14 +255,15 @@ async def list_available_copies(
 
 
 async def update_book(
-        pool: asyncpg.Pool,
-        book_id: int,
-        title: str,
-        author: str,
-        genre_id: int,
-        publication_year: int | None = None,
-        description: str | None = None
-        ) -> Book:
+    pool: asyncpg.Pool,
+    book_id: int,
+    title: str,
+    author: str,
+    genre_id: int,
+    publication_year: int | None = None,
+    description: str | None = None,
+    actor_id: int | None = None
+) -> Book:
 
     book = Book(
         id=book_id,
@@ -252,7 +274,20 @@ async def update_book(
         description=description
     )
 
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
+
+        old_row = await conn.fetchrow(
+            """
+            SELECT * FROM books
+            WHERE id = $1 AND is_active = TRUE
+            FOR UPDATE
+            """,
+            book_id
+        )
+
+        if old_row is None:
+            raise ValueError("Книга не найдена или архивирована")
+
         try:
             row = await conn.fetchrow(
                 """
@@ -276,16 +311,28 @@ async def update_book(
         except asyncpg.ForeignKeyViolationError:
             raise ValueError("Указанный жанр не существует!")
 
-    if row is None:
-        raise ValueError("Книга не найдена или архивирована")
+        if row is None:
+            raise ValueError("Книга не найдена или архивирована")
 
-    return Book(**dict(row))
+        updated_book = Book(**dict(row))
 
+        await record_action(
+            conn,
+            action="update_book",
+            entity_type="book",
+            entity_id=book_id,
+            user_id=actor_id,
+            old_values=dict(old_row),
+            new_values=updated_book.model_dump(mode="json")
+        )
+
+        return updated_book
 
 async def archive_book(
     pool: asyncpg.Pool,
-    book_id: int
-    ) -> Book:
+    book_id: int,
+    actor_id: int | None = None
+) -> Book:
 
     if book_id <= 0:
         raise ValueError("Некорректный ID книги")
@@ -339,7 +386,19 @@ async def archive_book(
                 book_id
             )
 
-            return Book(**dict(row))
+            archived_book = Book(**dict(row))
+
+            await record_action(
+                conn,
+                action="archive_book",
+                entity_type="book",
+                entity_id=book_id,
+                user_id=actor_id,
+                old_values=dict(book),
+                new_values=archived_book.model_dump(mode="json")
+            )
+
+            return archived_book
 
 
 async def get_copy(

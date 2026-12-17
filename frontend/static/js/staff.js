@@ -26,6 +26,8 @@ async function init() {
         return
     }
 
+    await loadGenres()
+
     staffPanel.hidden = false
 
     await loadStaffBooks()
@@ -81,7 +83,46 @@ function renderStaffBook(book) {
         bookForm.scrollIntoView()
     })
 
-    card.append(title, author, button)
+    const archiveButton = document.createElement("button")
+    archiveButton.className = "button button--danger"
+    archiveButton.textContent = "Архивировать"
+
+    archiveButton.addEventListener("click", async () => {
+        const confirmed = confirm(`Архивировать книгу «${book.title}»?`)
+
+        if (!confirmed) {
+            return
+        }
+
+        try {
+            const response = await fetch(`/api/books/${book.id}/archive`, {
+                method: "POST",
+            })
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Ошибка архивирования")
+            }
+
+            if (editingId === book.id) {
+                bookForm.reset()
+            }
+
+            staffMessage.textContent = "Книга архивирована"
+
+            await loadStaffBooks()
+        } catch (error) {
+            staffMessage.textContent = error.message
+        }
+    })
+
+    const actions = document.createElement("div")
+    actions.className = "book-card__actions"
+
+    actions.append(button, archiveButton)
+
+    card.append(title, author, actions)
     staffBooks.append(card)
 }
 
@@ -136,3 +177,26 @@ bookForm.addEventListener("reset", () => {
 })
 
 init()
+
+async function loadGenres() {
+    try {
+        const response = await fetch("/api/books/genres")
+
+        if (!response.ok) {
+            throw new Error("Не удалось загрузить жанры")
+        }
+
+        const genres = await response.json()
+
+        for (const genre of genres) {
+            const option = document.createElement("option")
+
+            option.value = genre.id
+            option.textContent = genre.name
+
+            genreInput.append(option)
+        }
+    } catch (error) {
+        staffMessage.textContent = error.message
+    }
+}

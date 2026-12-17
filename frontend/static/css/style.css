@@ -222,3 +222,80 @@
     gap: 10px;
     margin-top: 16px;
 }
+
+select.book-form__input {
+    background-color: white;
+    min-width: 180px;
+}
+
+.button--danger {
+    background-color: #b91c1c;
+    color: white;
+}
+
+.button--danger:hover {
+    background-color: #991b1b;
+}
+
+.book-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.book-card__actions .button {
+    flex: 1;
+    padding: 10px 8px;
+}
+
+.logs__table-wrapper {
+    overflow-x: auto;
+    margin-top: 20px;
+}
+
+.logs__table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: white;
+    font-size: 14px;
+}
+
+.logs__table th,
+.logs__table td {
+    padding: 12px;
+    border: 1px solid #ddd;
+    text-align: left;
+    vertical-align: top;
+}
+
+.logs__table th {
+    background-color: #263445;
+    color: white;
+}
+
+.logs__table tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+.logs__success {
+    color: #15803d;
+    font-weight: bold;
+}
+
+.logs__failure {
+    color: #b91c1c;
+    font-weight: bold;
+}
+
+.logs__table summary {
+    cursor: pointer;
+}
+
+.logs__table pre {
+    max-width: 350px;
+    max-height: 300px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+}

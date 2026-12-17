@@ -9,6 +9,7 @@ from app.database import create_pool
 from app.routes.catalog import router as catalog_router
 from app.routes.auth import router as auth_router
 from app.routes.analytics import router as analytics_router
+from app.routes.action_logs import router as logs_router
 
 from fastapi import FastAPI, Request
 from pathlib import Path
@@ -45,6 +46,8 @@ app = FastAPI(title="Электронная библиотека", lifespan=life
 app.include_router(catalog_router)
 app.include_router(auth_router)
 app.include_router(analytics_router)
+app.include_router(logs_router)
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend" / "static"), name="static")
@@ -61,6 +64,12 @@ async def staff_page():
 async def analytics_page():
     return FileResponse(
         BASE_DIR / "frontend" / "analytics.html"
+    )
+
+@app.get("/logs")
+async def logs_page():
+    return FileResponse(
+        BASE_DIR / "frontend" / "logs.html"
     )
 
 @app.get("/api/health")

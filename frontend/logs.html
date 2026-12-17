@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Журнал действий</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/logs.js" defer></script>
+</head>
+<body class="page">
+
+    <header class="header">
+        <div class="header__container container">
+            <a class="header__logo" href="/">
+                Электронная библиотека
+            </a>
+
+            <nav class="navigation">
+                <a class="navigation__link" href="/">Каталог</a>
+                <a class="navigation__link" href="/staff">Панель библиотекаря</a>
+                <a class="navigation__link" href="/analytics">Аналитика</a>
+                <a class="navigation__link navigation__link--active" href="/logs">
+                    Журнал действий
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main container">
+
+        <h1>Журнал действий</h1>
+
+        <p id="logsMessage" role="status"></p>
+
+        <section id="logsPanel" hidden>
+
+            <form class="search" id="logsFilters">
+
+                <select class="search__input" id="actionFilter">
+                    <option value="">Все действия</option>
+                    <option value="login">Вход</option>
+                    <option value="logout">Выход</option>
+                    <option value="register">Регистрация</option>
+                    <option value="create_book">Добавление книги</option>
+                    <option value="update_book">Редактирование книги</option>
+                    <option value="archive_book">Архивирование книги</option>
+                    <option value="reserve_book">Резервирование</option>
+                    <option value="issue_book">Выдача книги</option>
+                    <option value="return_book">Возврат книги</option>
+                    <option value="cancel_reservation">Отмена резервирования</option>
+                </select>
+
+                <select class="search__input" id="resultFilter">
+                    <option value="">Все результаты</option>
+                    <option value="success">Успешно</option>
+                    <option value="failure">Ошибка</option>
+                </select>
+
+                <input class="search__input" id="userFilter"
+                    type="number" min="1"
+                    placeholder="ID пользователя">
+
+                <label>
+                    С
+                    <input class="search__input" id="startDate" type="date">
+                </label>
+
+                <label>
+                    По
+                    <input class="search__input" id="endDate" type="date">
+                </label>
+
+                <button class="button" type="reset">
+                    Сбросить
+                </button>
+
+            </form>
+
+            <p id="logsCount"></p>
+
+            <div class="logs__table-wrapper">
+                <table class="logs__table">
+                    <thead>
+                        <tr>
+                            <th>Дата и время</th>
+                            <th>Пользователь</th>
+                            <th>Действие</th>
+                            <th>Объект</th>
+                            <th>Результат</th>
+                            <th>Подробности</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsBody"></tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            Электронная библиотека — 2026
+        </div>
+    </footer>
+
+</body>
+</html>

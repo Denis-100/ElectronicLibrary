@@ -22,6 +22,13 @@
                 <a class="navigation__link navigation__link--active" href="/staff">
                     Панель библиотекаря
                 </a>
+                <a class="navigation__link navigation__link--active"
+                    href="/analytics">
+                    Аналитика
+                </a>
+                <a class="navigation__link" href="/logs">
+                    Журнал действий
+                </a>
             </nav>
         </div>
     </header>
@@ -44,9 +51,9 @@
                 <input class="book-form__input" id="author"
                     placeholder="Автор" required>
 
-                <input class="book-form__input" id="genre"
-                    type="number" min="1"
-                    placeholder="ID жанра" required>
+                <select class="book-form__input" id="genre" required>
+                    <option value="">Выберите жанр</option>
+                </select>
 
                 <input class="book-form__input" id="year"
                     type="number" min="1" max="32767"

@@ -3,6 +3,7 @@ import asyncpg
 from pwdlib import PasswordHash
 from app.models import User
 from pydantic import EmailStr, TypeAdapter, ValidationError
+from app.modules.action_logs import record_action
 
 hasher = PasswordHash.recommended()
 email_adapter = TypeAdapter(EmailStr)
@@ -27,21 +28,21 @@ def validate_full_name(full_name: str) -> str:
 
 
 async def register_user(
-        pool: asyncpg.Pool,
-        full_name: str,
-        email: str,
-        password: str
+    pool: asyncpg.Pool,
+    full_name: str,
+    email: str,
+    password: str
 ) -> User:
 
     full_name = validate_full_name(full_name)
     email = validate_email(email)
-    
+
     if not 8 <= len(password) <= 128:
         raise ValueError("Пароль должен содержать от 8 до 128 символов")
 
     password_hash = await asyncio.to_thread(hasher.hash, password)
 
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
         try:
             row = await conn.fetchrow(
                 """
@@ -57,7 +58,22 @@ async def register_user(
         except asyncpg.UniqueViolationError:
             raise ValueError("Пользователь с таким email уже существует")
 
-    return User(**dict(row))
+        user = User(**dict(row))
+
+        await record_action(
+            conn,
+            action="register",
+            entity_type="user",
+            entity_id=user.id,
+            user_id=user.id,
+            new_values={
+                "full_name": user.full_name,
+                "email": user.email,
+                "role": user.role
+            }
+        )
+
+        return user
 
 
 async def authenticate_user(

@@ -1,6 +1,7 @@
 import asyncpg
 from datetime import datetime, timedelta, timezone, date
 from app.models import Loan
+from app.modules.action_logs import record_action
 
 
 async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: int) -> Loan:
@@ -130,7 +131,18 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
                 due_date
             )
 
-            return Loan(**dict(row))
+            loan = Loan(**dict(row))
+
+            await record_action(
+                conn,
+                action="issue_book",
+                entity_type="loan",
+                entity_id=loan.id,
+                user_id=issued_by,
+                new_values=loan.model_dump(mode="json")
+            )
+
+            return loan
 
 async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
 
@@ -153,6 +165,18 @@ async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
             if not is_staff:
                 raise ValueError("Недостаточно прав для возврата книги")
 
+            old_row = await conn.fetchrow(
+                """
+                SELECT * FROM loans
+                WHERE id = $1 AND returned_at IS NULL
+                FOR UPDATE
+                """,
+                loan_id
+            )
+
+            if old_row is None:
+                raise ValueError("Выдача не найдена или книга уже возвращена")
+
             row = await conn.fetchrow(
                 """
                 UPDATE loans
@@ -167,7 +191,19 @@ async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
             if row is None:
                 raise ValueError("Выдача не найдена или книга уже возвращена")
 
-            return Loan(**dict(row))
+            loan = Loan(**dict(row))
+
+            await record_action(
+                conn,
+                action="return_book",
+                entity_type="loan",
+                entity_id=loan.id,
+                user_id=staff_id,
+                old_values=Loan(**dict(old_row)).model_dump(mode="json"),
+                new_values=loan.model_dump(mode="json")
+            )
+
+            return loan
 
 
 def calculate_overdue_days(loan: Loan, today: date | None = None) -> int:

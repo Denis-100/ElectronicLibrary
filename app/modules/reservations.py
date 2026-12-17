@@ -2,6 +2,7 @@ import asyncpg
 from datetime import datetime, timedelta, timezone
 from app.models import Reservation
 from app.modules.availability import is_copy_occupied
+from app.modules.action_logs import record_action
 
 async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reservation:
 
@@ -99,35 +100,73 @@ async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reserv
                     now + timedelta(hours=48)
                 )
 
-                return Reservation(**dict(row))
+                reservation = Reservation(**dict(row))
+
+                await record_action(
+                    conn,
+                    action="reserve_book",
+                    entity_type="reservation",
+                    entity_id=reservation.id,
+                    user_id=user_id,
+                    new_values=reservation.model_dump(mode="json")
+                )
+
+                return reservation
             raise ValueError("Нет свободных экземпляров")
 
 
-async def cancel_reservation(pool: asyncpg.Pool, user_id: int, reservation_id: int) -> Reservation:
+async def cancel_reservation(
+    pool: asyncpg.Pool,
+    user_id: int,
+    reservation_id: int
+) -> Reservation:
 
     if user_id <= 0 or reservation_id <= 0:
         raise ValueError("Некорректный ID")
 
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
+    async with pool.acquire() as conn, conn.transaction():
+
+        old_row = await conn.fetchrow(
             """
-            UPDATE reservations
-            SET status = 'cancelled'
+            SELECT * FROM reservations
             WHERE id = $1
                 AND user_id = $2
                 AND status = 'active'
                 AND expires_at > NOW()
-            RETURNING *
+            FOR UPDATE
             """,
             reservation_id,
             user_id
         )
 
-    if row is None:
-        raise ValueError("Резервирование не найдено или недоступно для отмены")
+        if old_row is None:
+            raise ValueError(
+                "Резервирование не найдено или недоступно для отмены"
+            )
 
-    return Reservation(**dict(row))
+        row = await conn.fetchrow(
+            """
+            UPDATE reservations
+            SET status = 'cancelled'
+            WHERE id = $1
+            RETURNING *
+            """,
+            reservation_id
+        )
 
+        reservation = Reservation(**dict(row))
+
+        await record_action(
+            conn,
+            action="cancel_reservation",
+            entity_type="reservation",
+            entity_id=reservation.id,
+            user_id=user_id,
+            old_values=Reservation(**dict(old_row)).model_dump(mode="json"),
+            new_values=reservation.model_dump(mode="json")
+        )
+
+        return reservation
 async def expire_reservations(pool: asyncpg.Pool) -> int:
 
     async with pool.acquire() as conn:

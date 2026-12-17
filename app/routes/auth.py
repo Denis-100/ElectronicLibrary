@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 import secrets
 from app.modules.users import register_user, authenticate_user, get_user
+from app.modules.action_logs import record_action
 
 
 router = APIRouter(prefix="/api/auth", tags=["Авторизация"])
@@ -25,6 +26,17 @@ async def register(request: Request, data: RegisterRequest):
         user = await register_user(pool, data.full_name, data.email, data.password)
 
     except ValueError as e:
+
+        await record_action(
+            pool,
+            action="register",
+            entity_type="user",
+            entity_id=None,
+            user_id=None,
+            result="failure",
+            details="Регистрация отклонена"
+        )
+
         raise HTTPException(400, detail=str(e))
 
     return {
@@ -50,7 +62,25 @@ async def login(
         )
 
     except ValueError as e:
+        await record_action(
+            pool,
+            action="login",
+            entity_type="user",
+            entity_id=None,
+            user_id=None,
+            result="failure",
+            details="Неудачная попытка входа"
+        )
+
         raise HTTPException(401, detail=str(e))
+
+    await record_action(
+        pool,
+        action="login",
+        entity_type="user",
+        entity_id=user.id,
+        user_id=user.id
+    )
 
     old_token = request.cookies.get("session")
 
@@ -119,12 +149,29 @@ async def logout(request: Request, response: Response):
     token = request.cookies.get("session")
 
     if token:
+        user_id = request.app.state.sessions.get(token)
+
+        if user_id is not None:
+
+            user = await get_user(
+                request.app.state.pool,
+                user_id
+            )
+
+            if user is not None:
+                await record_action(
+                    request.app.state.pool,
+                    action="logout",
+                    entity_type="user",
+                    entity_id=user.id,
+                    user_id=user.id
+                )
+
         request.app.state.sessions.pop(token, None)
 
     response.delete_cookie("session")
 
     return {"message": "Вы вышли из аккаунта"}
-
 
 async def require_reader(request: Request):
     user = await get_current_user(request)
