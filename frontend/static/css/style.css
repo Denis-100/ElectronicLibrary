@@ -154,3 +154,64 @@
     min-width: 150px;
     background-color: white;
 }
+
+.analytics__metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+}
+
+.analytics__metric,
+.analytics__chart {
+    padding: 20px;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+}
+
+.analytics__value {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 10px 0 0;
+}
+
+.analytics__chart {
+    margin-top: 20px;
+}
+
+.chart__row {
+    margin-bottom: 15px;
+}
+
+.chart__track {
+    height: 24px;
+    background-color: #eee;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.chart__bar {
+    height: 100%;
+    background-color: #263445;
+}
+
+.chart__pie {
+    width: min(220px, 100%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    margin: 20px auto;
+}
+
+.chart__legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.chart__color {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border-radius: 3px;
+}

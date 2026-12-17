@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Аналитика библиотеки</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/analytics.js" defer></script>
+</head>
+<body class="page">
+
+    <header class="header">
+        <div class="header__container container">
+
+            <a class="header__logo" href="/">
+                Электронная библиотека
+            </a>
+
+            <nav class="navigation">
+                <a class="navigation__link" href="/">
+                    Каталог
+                </a>
+
+                <a class="navigation__link" href="/staff">
+                    Панель библиотекаря
+                </a>
+
+                <a class="navigation__link navigation__link--active"
+                    href="/analytics">
+                    Аналитика
+                </a>
+            </nav>
+
+        </div>
+    </header>
+
+    <main class="main container">
+
+        <h1>Статистика библиотеки</h1>
+
+        <form class="search" id="periodForm">
+
+            <label>
+                Начало периода
+                <input class="search__input"
+                    type="date" id="startDate" required>
+            </label>
+
+            <label>
+                Конец периода
+                <input class="search__input"
+                    type="date" id="endDate" required>
+            </label>
+
+            <button class="button button--primary" type="submit">
+                Обновить
+            </button>
+
+        </form>
+
+        <p id="analyticsMessage" role="status"></p>
+
+        <section id="analyticsPanel" hidden>
+
+            <div class="analytics__metrics" id="metrics"></div>
+
+            <section class="analytics__chart">
+                <h2>Популярность книг</h2>
+                <div id="popularBooks"></div>
+            </section>
+
+            <section class="analytics__chart">
+                <h2>Выдачи по жанрам</h2>
+                <div id="genreStatistics"></div>
+            </section>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            Электронная библиотека — 2026
+        </div>
+    </footer>
+
+</body>
+</html>

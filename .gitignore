@@ -229,3 +229,4 @@ __marimo__/
 !/storage/books/.gitkeep
 /storage/covers/*
 !/storage/covers/.gitkeep
+/.dev-sessions/

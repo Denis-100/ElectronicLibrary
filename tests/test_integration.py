@@ -1,11 +1,13 @@
 import asyncio
 import pytest
+from datetime import date
 
 from app.test_database import temporary_database
 from app.modules.users import register_user, get_user, set_user_role, set_user_active
 from app.modules.catalog import (add_book, add_copy, list_available_copies, get_book, update_book, archive_book, search_books)
 from app.modules.reservations import reserve_book
 from app.models import Reservation
+from app.modules.analytics import get_statistics
 
 def test_duplicate_reservation():
 
@@ -262,5 +264,97 @@ def test_catalog_filters():
 
             with pytest.raises(ValueError):
                 await search_books(pool, sort_by="unknown")
+
+    asyncio.run(scenario())
+
+def test_analytics():
+
+    async def scenario():
+
+        async with temporary_database() as pool:
+
+            async with pool.acquire() as conn:
+
+                genre_id = await conn.fetchval(
+                    "INSERT INTO genres(name) VALUES ('Фантастика') RETURNING id"
+                )
+
+            reader = await register_user(
+                pool, "Читатель",
+                "reader@example.com", "TestPassword123"
+            )
+
+            staff = await register_user(
+                pool, "Библиотекарь",
+                "staff@example.com", "TestPassword123"
+            )
+
+            book = await add_book(
+                pool, "1984", "Джордж Оруэлл", genre_id
+            )
+
+            copy = await add_copy(pool, book.id, "TEST-001")
+
+            async with pool.acquire() as conn:
+
+                await conn.execute(
+                    "UPDATE users SET role = 'librarian' WHERE id = $1",
+                    staff.id
+                )
+
+                await conn.execute(
+                    """
+                    INSERT INTO reservations
+                        (user_id, copy_id, created_at, expires_at, status)
+                    VALUES
+                        ($1, $2, '2026-12-01 10:00+03',
+                         '2026-12-03 10:00+03', 'completed')
+                    """,
+                    reader.id,
+                    copy.id
+                )
+
+                await conn.execute(
+                    """
+                    INSERT INTO loans
+                        (user_id, copy_id, issued_by,
+                         issued_at, due_date, returned_at)
+                    VALUES
+                        ($1, $2, $3, '2026-12-02 10:00+03',
+                         '2026-12-16', '2026-12-17 10:00+03')
+                    """,
+                    reader.id,
+                    copy.id,
+                    staff.id
+                )
+
+            data = await get_statistics(
+                pool, date(2026, 12, 1), date(2026, 12, 31)
+            )
+
+            assert data["reservations_count"] == 1
+            assert data["loans_count"] == 1
+            assert data["returns_count"] == 1
+            assert data["active_readers_count"] == 1
+            assert data["overdue_returns_count"] == 1
+
+            assert data["popular_books"][0]["id"] == book.id
+            assert data["popular_books"][0]["count"] == 1
+
+            assert data["genre_statistics"][0]["id"] == genre_id
+            assert data["genre_statistics"][0]["count"] == 1
+
+            empty = await get_statistics(
+                pool, date(2026, 11, 1), date(2026, 11, 30)
+            )
+
+            assert empty["loans_count"] == 0
+            assert empty["popular_books"] == []
+            assert empty["genre_statistics"] == []
+
+            with pytest.raises(ValueError):
+                await get_statistics(
+                    pool, date(2026, 12, 31), date(2026, 12, 1)
+                )
 
     asyncio.run(scenario())

@@ -1,9 +1,14 @@
+import os
+import shelve
+from contextlib import ExitStack
+
 import uvicorn
 from contextlib import asynccontextmanager
 
 from app.database import create_pool
 from app.routes.catalog import router as catalog_router
 from app.routes.auth import router as auth_router
+from app.routes.analytics import router as analytics_router
 
 from fastapi import FastAPI, Request
 from pathlib import Path
@@ -13,10 +18,25 @@ from fastapi.staticfiles import StaticFiles
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pool = await create_pool()
-    app.state.sessions = {}
 
     try:
-        yield
+        with ExitStack() as stack:
+
+            if os.getenv("DEV_PERSIST_SESSIONS") == "true":
+                session_dir = BASE_DIR / ".dev-sessions"
+                session_dir.mkdir(exist_ok=True)
+
+                app.state.sessions = stack.enter_context(
+                    shelve.open(str(session_dir / "sessions"))
+                )
+
+                print("DEV: сохранение сессий включено")
+
+            else:
+                app.state.sessions = {}
+
+            yield
+
     finally:
         await app.state.pool.close()
 
@@ -24,6 +44,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Электронная библиотека", lifespan=lifespan)
 app.include_router(catalog_router)
 app.include_router(auth_router)
+app.include_router(analytics_router)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend" / "static"), name="static")
@@ -35,6 +56,12 @@ async def root():
 @app.get("/staff")
 async def staff_page():
     return FileResponse(BASE_DIR / "frontend" / "staff.html")
+
+@app.get("/analytics")
+async def analytics_page():
+    return FileResponse(
+        BASE_DIR / "frontend" / "analytics.html"
+    )
 
 @app.get("/api/health")
 async def health(request: Request):
