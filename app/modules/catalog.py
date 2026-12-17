@@ -110,7 +110,11 @@ async def add_copy(
 async def search_books(
     pool: asyncpg.Pool,
     query: str = "",
-    genre_id: int | None = None
+    genre_id: int | None = None,
+    publication_year: int | None = None,
+    available: bool | None = None,
+    sort_by: str = "title",
+    sort_order: str = "asc"
 ) -> list[Book]:
 
     query = query.strip()
@@ -118,23 +122,76 @@ async def search_books(
     if genre_id is not None and genre_id <= 0:
         raise ValueError("Некорректный ID жанра")
 
+    if publication_year is not None:
+        if not 1 <= publication_year <= 32767:
+            raise ValueError("Некорректный год издания")
+
+    sort_fields = {
+        "title": "b.title",
+        "author": "b.author",
+        "year": "b.publication_year"
+    }
+
+    if sort_by not in sort_fields:
+        raise ValueError("Некорректное поле сортировки")
+
+    if sort_order not in ("asc", "desc"):
+        raise ValueError("Некорректное направление сортировки")
+
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            """
-            SELECT * FROM books
-            WHERE is_active = TRUE
+            f"""
+            SELECT b.*
+            FROM books b
+            WHERE b.is_active = TRUE
+
             AND (
-                title ILIKE $1
-                OR author ILIKE $1
+                b.title ILIKE $1
+                OR b.author ILIKE $1
             )
+
             AND (
                 $2::INTEGER IS NULL
-                OR genre_id = $2
+                OR b.genre_id = $2
             )
-            ORDER BY title, id
+
+            AND (
+                $3::INTEGER IS NULL
+                OR b.publication_year = $3
+            )
+
+            AND (
+                $4::BOOLEAN IS NULL
+                OR $4 = EXISTS (
+                    SELECT 1
+                    FROM book_copies bc
+                    WHERE bc.book_id = b.id
+                        AND bc.is_active = TRUE
+
+                        AND NOT EXISTS (
+                            SELECT 1 FROM loans l
+                            WHERE l.copy_id = bc.id
+                                AND l.returned_at IS NULL
+                        )
+
+                        AND NOT EXISTS (
+                            SELECT 1 FROM reservations r
+                            WHERE r.copy_id = bc.id
+                                AND r.status = 'active'
+                                AND r.expires_at > NOW()
+                        )
+                )
+            )
+
+            ORDER BY
+                {sort_fields[sort_by]}
+                {sort_order.upper()} NULLS LAST,
+                b.id
             """,
             f"%{query}%",
-            genre_id
+            genre_id,
+            publication_year,
+            available
         )
 
     return [Book(**dict(row)) for row in rows]

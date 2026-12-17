@@ -205,3 +205,62 @@ def test_book_crud():
                 await add_copy(pool, book.id, "INV-001")
 
     asyncio.run(scenario())
+
+def test_catalog_filters():
+
+    async def scenario():
+
+        async with temporary_database() as pool:
+
+            async with pool.acquire() as conn:
+                fiction_id = await conn.fetchval(
+                    "INSERT INTO genres(name) VALUES ('Фантастика') RETURNING id"
+                )
+
+                novel_id = await conn.fetchval(
+                    "INSERT INTO genres(name) VALUES ('Роман') RETURNING id"
+                )
+
+            first = await add_book(
+                pool, "1984", "Джордж Оруэлл", fiction_id, 1949
+            )
+
+            second = await add_book(
+                pool, "Дюна", "Фрэнк Герберт", fiction_id, 1965
+            )
+
+            third = await add_book(
+                pool, "Три товарища", "Эрих Мария Ремарк", novel_id, 1936
+            )
+
+            await add_copy(pool, first.id, "TEST-001")
+
+            assert await search_books(pool, "Оруэлл") == [first]
+            assert await search_books(pool, "Дюна") == [second]
+
+            assert await search_books(
+                pool, genre_id=fiction_id
+            ) == [first, second]
+
+            assert await search_books(
+                pool, genre_id=fiction_id,
+                publication_year=1949,
+                available=True
+            ) == [first]
+
+            assert await search_books(
+                pool, available=False,
+                sort_by="year",
+                sort_order="desc"
+            ) == [second, third]
+
+            assert await search_books(
+                pool, sort_by="year", sort_order="asc"
+            ) == [third, first, second]
+
+            assert await search_books(pool, "Нет такой книги") == []
+
+            with pytest.raises(ValueError):
+                await search_books(pool, sort_by="unknown")
+
+    asyncio.run(scenario())

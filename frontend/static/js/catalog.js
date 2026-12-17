@@ -2,15 +2,60 @@ const booksContainer = document.getElementById("books")
 const searchForm = document.getElementById("searchForm")
 const searchInput = document.getElementById("search")
 const message = document.getElementById("message")
+const genreFilter = document.getElementById("genreFilter")
+const yearFilter = document.getElementById("yearFilter")
+const availabilityFilter = document.getElementById("availabilityFilter")
+const sortBy = document.getElementById("sortBy")
+const sortOrder = document.getElementById("sortOrder")
+const resetFilters = document.getElementById("resetFilters")
+let searchTimeout = null
+let searchController = null
+
+async function loadGenres() {
+    try {
+        const response = await fetch("/api/books/genres")
+
+        if (!response.ok) {
+            throw new Error("Не удалось загрузить жанры")
+        }
+
+        const genres = await response.json()
+
+        for (const genre of genres) {
+            const option = document.createElement("option")
+
+            option.value = genre.id
+            option.textContent = genre.name
+
+            genreFilter.append(option)
+        }
+    } catch (error) {
+        genreFilter.options[0].textContent = error.message
+    }
+}
 
 async function loadBooks() {
+    clearTimeout(searchTimeout)
+    searchController?.abort()
+
+    if (!yearFilter.validity.valid) {
+        message.textContent = "Укажите корректный год издания"
+        booksContainer.replaceChildren()
+        return
+    }
+
+    const controller = new AbortController()
+    searchController = controller
+
     try {
         message.textContent = "Загрузка..."
         booksContainer.replaceChildren()
 
-        const query = encodeURIComponent(searchInput.value)
+        const params = getSearchParams()
 
-        const response = await fetch(`/api/books?query=${query}`)
+        const response = await fetch(`/api/books?${params}`, {
+            signal: controller.signal,
+        })
 
         if (!response.ok) {
             throw new Error("Не удалось загрузить книги")
@@ -18,8 +63,12 @@ async function loadBooks() {
 
         const books = await response.json()
 
+        if (controller.signal.aborted) {
+            return
+        }
+
         if (books.length === 0) {
-            message.textContent = "Книги не найдены"
+            message.textContent = "Найдено книг: 0. Книги не найдены"
             return
         }
 
@@ -29,6 +78,10 @@ async function loadBooks() {
             renderBook(book)
         }
     } catch (error) {
+        if (controller.signal.aborted) {
+            return
+        }
+
         message.textContent = error.message
     }
 }
@@ -108,3 +161,53 @@ async function reserveBook(bookId, availability) {
         message.textContent = error.message
     }
 }
+
+function getSearchParams() {
+    const params = new URLSearchParams()
+
+    params.set("query", searchInput.value)
+    params.set("sort_by", sortBy.value)
+    params.set("sort_order", sortOrder.value)
+
+    if (genreFilter.value) {
+        params.set("genre_id", genreFilter.value)
+    }
+
+    if (yearFilter.value) {
+        params.set("publication_year", yearFilter.value)
+    }
+
+    if (availabilityFilter.value) {
+        params.set("available", availabilityFilter.value)
+    }
+
+    return params
+}
+
+function scheduleSearch() {
+    clearTimeout(searchTimeout)
+    searchController?.abort()
+
+    searchTimeout = setTimeout(loadBooks, 300)
+}
+
+searchInput.addEventListener("input", scheduleSearch)
+yearFilter.addEventListener("input", scheduleSearch)
+
+genreFilter.addEventListener("change", loadBooks)
+availabilityFilter.addEventListener("change", loadBooks)
+sortBy.addEventListener("change", loadBooks)
+sortOrder.addEventListener("change", loadBooks)
+
+searchForm.addEventListener("submit", (event) => {
+    event.preventDefault()
+    loadBooks()
+})
+
+resetFilters.addEventListener("click", () => {
+    searchForm.reset()
+    loadBooks()
+})
+
+loadGenres()
+loadBooks()

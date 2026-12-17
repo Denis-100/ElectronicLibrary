@@ -20,12 +20,27 @@ class BookCreateRequest(BaseModel):
 async def get_books(
     request: Request,
     query: str = "",
-    genre_id: int | None = None
+    genre_id: int | None = None,
+    publication_year: int | None = None,
+    available: bool | None = None,
+    sort_by: str = "title",
+    sort_order: str = "asc"
 ):
     pool = request.app.state.pool
 
-    return await search_books(pool, query, genre_id)
+    try:
+        return await search_books(
+            pool,
+            query,
+            genre_id,
+            publication_year,
+            available,
+            sort_by,
+            sort_order
+        )
 
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
 
 @router.post("/{book_id}/reserve", status_code=201)
 async def reserve(request: Request, book_id: int):
@@ -68,6 +83,17 @@ async def create_book(
         raise HTTPException(400, detail=str(e))
 
     return book
+
+@router.get("/genres")
+async def get_genres(request: Request):
+    pool = request.app.state.pool
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT id, name FROM genres ORDER BY name"
+        )
+
+    return [dict(row) for row in rows]
 
 @router.get("/{book_id}")
 async def get_book_by_id(request: Request, book_id: int):
