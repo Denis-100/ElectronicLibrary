@@ -212,5 +212,3 @@ logsFilters.addEventListener("reset", () => {
 })
 
 init()
-
-init()
