@@ -366,3 +366,7 @@ select.book-form__input {
 .profile__form .button {
     justify-self: start;
 }
+
+.page [hidden] {
+    display: none !important;
+}
