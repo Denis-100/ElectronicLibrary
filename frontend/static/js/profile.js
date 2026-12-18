@@ -95,4 +95,14 @@ passwordForm.addEventListener("submit", async (event) => {
     }
 })
 
+document.getElementById("profileLogout").addEventListener("click", async () => {
+    try {
+        const response = await fetch("/api/auth/logout", {method: "POST"})
+        if (!response.ok) throw new Error("Не удалось выйти из аккаунта")
+        window.location.assign("/")
+    } catch (error) {
+        profileMessage.textContent = error.message
+    }
+})
+
 loadProfile()

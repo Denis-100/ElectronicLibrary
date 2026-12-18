@@ -54,27 +54,31 @@ def get_target_database(mode: str) -> str:
 
 
 async def open_or_create_database(name: str) -> asyncpg.Pool:
-    """Подключить БД; при отсутствии создать через служебную БД postgres."""
+    """Проверить наличие БД до подключения к ней и создать при отсутствии."""
     try:
+        maintenance_pool = await create_pool("postgres")
+    except asyncpg.InsufficientPrivilegeError:
+        # Уже созданная БД может быть доступна без CONNECT к postgres.
         return await create_pool(name)
-    except asyncpg.InvalidCatalogNameError:
-        pass
-
-    maintenance_pool = await create_pool("postgres")
 
     try:
         async with maintenance_pool.acquire() as conn:
-            try:
-                # CREATE DATABASE выполняется вне транзакции.
-                await conn.execute(f'CREATE DATABASE "{name}"')
-            except asyncpg.DuplicateDatabaseError:
-                # Параллельный запуск уже успел создать БД.
-                pass
-            except asyncpg.InsufficientPrivilegeError as exc:
-                raise RuntimeError(
-                    f"Не удалось создать БД '{name}': пользователь PostgreSQL "
-                    "должен иметь право CREATEDB."
-                ) from exc
+            exists = await conn.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = $1)",
+                name
+            )
+            if not exists:
+                try:
+                    # CREATE DATABASE выполняется вне транзакции.
+                    await conn.execute(f'CREATE DATABASE "{name}"')
+                except asyncpg.DuplicateDatabaseError:
+                    # Параллельный запуск уже успел создать БД.
+                    pass
+                except asyncpg.InsufficientPrivilegeError as exc:
+                    raise RuntimeError(
+                        f"Не удалось создать БД '{name}': пользователь PostgreSQL "
+                        "должен иметь право CREATEDB."
+                    ) from exc
     finally:
         await maintenance_pool.close()
 

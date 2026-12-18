@@ -151,8 +151,6 @@ def test_create_missing_database(monkeypatch):
 
     async def create_pool(name):
         calls.append(name)
-        if name == "electronic_library" and calls.count(name) == 1:
-            raise bootstrap.asyncpg.InvalidCatalogNameError("database is missing")
         if name == "postgres":
             return maintenance_pool
         return target_pool
@@ -161,7 +159,7 @@ def test_create_missing_database(monkeypatch):
 
     result = asyncio.run(bootstrap.open_or_create_database("electronic_library"))
     assert result is target_pool
-    assert calls == ["electronic_library", "postgres", "electronic_library"]
+    assert calls == ["postgres", "electronic_library"]
     assert 'CREATE DATABASE "electronic_library"' in maintenance_conn.commands
     assert maintenance_pool.closed
 
@@ -222,3 +220,30 @@ def test_failed_demo_seed_is_retried(monkeypatch, tmp_path):
     pool, _, _ = asyncio.run(bootstrap.prepare_database())
     assert conn.seeded
     asyncio.run(pool.close())
+
+def test_existing_database_is_not_created_again(monkeypatch):
+    calls = []
+    maintenance = FakePool(FakeConnection(seeded=True))
+    target = FakePool(FakeConnection())
+
+    async def create_pool(name):
+        calls.append(name)
+        return maintenance if name == "postgres" else target
+
+    monkeypatch.setattr(bootstrap, "create_pool", create_pool)
+    assert asyncio.run(bootstrap.open_or_create_database("electronic_library")) is target
+    assert calls == ["postgres", "electronic_library"]
+    assert maintenance.closed
+    assert not any("CREATE DATABASE" in sql for sql in maintenance.conn.commands)
+
+
+def test_existing_database_without_maintenance_connect_permission(monkeypatch):
+    target = FakePool(FakeConnection())
+
+    async def create_pool(name):
+        if name == "postgres":
+            raise bootstrap.asyncpg.InsufficientPrivilegeError("no CONNECT")
+        return target
+
+    monkeypatch.setattr(bootstrap, "create_pool", create_pool)
+    assert asyncio.run(bootstrap.open_or_create_database("electronic_library")) is target
