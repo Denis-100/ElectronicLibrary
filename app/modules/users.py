@@ -359,6 +359,26 @@ async def _change_user_access(
                     user_id
                 )
 
+            if (
+                user["role"] != new_role
+                or user["is_active"] != new_active
+            ):
+                await record_action(
+                    conn,
+                    action="change_user_access",
+                    entity_type="user",
+                    entity_id=user_id,
+                    user_id=admin_id,
+                    old_values={
+                        "role": user["role"],
+                        "is_active": user["is_active"]
+                    },
+                    new_values={
+                        "role": new_role,
+                        "is_active": new_active
+                    }
+                )
+
             return User(**dict(row))
 
 
