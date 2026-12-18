@@ -1,0 +1,57 @@
+digraph ElectronicLibrary {
+  graph [rankdir=LR, bgcolor="#faf8f1", pad="0.34", nodesep="0.37", ranksep="1.05", splines=polyline,
+         fontname="DejaVu Sans", fontsize=18, label="Электронная библиотека · логическая схема PostgreSQL", labelloc=t, labeljust=l];
+  node [shape=plain, fontname="DejaVu Sans", fontsize=11];
+  edge [fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, color="#39705e", fontcolor="#264b3f", arrowhead=crow, arrowtail=tee, dir=both];
+
+  genres [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>genres</B></FONT></TD></TR>
+  <TR><TD PORT="id" ALIGN="LEFT">PK · id</TD></TR><TR><TD ALIGN="LEFT">UQ · name</TD></TR></TABLE>>];
+
+  books [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>books</B></FONT></TD></TR>
+  <TR><TD PORT="id" ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="genre" ALIGN="LEFT">FK · genre_id</TD></TR>
+  <TR><TD ALIGN="LEFT">title, author, publication_year</TD></TR><TR><TD ALIGN="LEFT">description, cover_path, pdf_path</TD></TR><TR><TD ALIGN="LEFT">is_active</TD></TR></TABLE>>];
+
+  book_copies [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>book_copies</B></FONT></TD></TR>
+  <TR><TD PORT="id" ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="book" ALIGN="LEFT">FK · book_id</TD></TR>
+  <TR><TD ALIGN="LEFT">UQ · inventory_number</TD></TR><TR><TD ALIGN="LEFT">is_active</TD></TR></TABLE>>];
+
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>users</B></FONT></TD></TR>
+  <TR><TD PORT="id" ALIGN="LEFT">PK · id</TD></TR><TR><TD ALIGN="LEFT">UQ · email</TD></TR>
+  <TR><TD ALIGN="LEFT">full_name, password_hash</TD></TR><TR><TD ALIGN="LEFT">role, is_active, created_at</TD></TR></TABLE>>];
+
+  reservations [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>reservations</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="copy" ALIGN="LEFT">FK · copy_id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
+  <TR><TD ALIGN="LEFT">status, created_at, expires_at</TD></TR></TABLE>>];
+
+  loans [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>loans</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="copy" ALIGN="LEFT">FK · copy_id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
+  <TR><TD PORT="staff" ALIGN="LEFT">FK · issued_by</TD></TR><TR><TD ALIGN="LEFT">issued_at, due_date, returned_at</TD></TR></TABLE>>];
+
+  action_logs [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>action_logs</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id (может быть NULL)</TD></TR>
+  <TR><TD ALIGN="LEFT">entity_type, entity_id, action</TD></TR><TR><TD ALIGN="LEFT">result, created_at</TD></TR><TR><TD ALIGN="LEFT">old_values, new_values, details</TD></TR></TABLE>>];
+
+  notifications [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>notifications</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
+  <TR><TD ALIGN="LEFT">UQ · (kind, entity_id)</TD></TR><TR><TD ALIGN="LEFT">book_title, created_at, read_at</TD></TR></TABLE>>];
+
+  {rank=same; book_copies; users}
+  {rank=same; reservations; loans; action_logs; notifications}
+  genres:id:e -> books:genre:w;
+  books:id:e -> book_copies:book:w;
+  book_copies:id:e -> reservations:copy:w;
+  book_copies:id:e -> loans:copy:w;
+  users:id:e -> reservations:user:w [label="читатель"];
+  users:id:e -> loans:user:w [label="читатель"];
+  users:id:e -> loans:staff:w [label="сотрудник"];
+  users:id:e -> action_logs:user:w [label="автор · 0..1", style=dashed, arrowtail=odottee];
+  users:id:e -> notifications:user:w [label="получатель"];
+}
