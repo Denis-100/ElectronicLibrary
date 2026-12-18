@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет — Электронная библиотека</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/profile.js" defer></script>
+</head>
+<body class="page">
+    <header class="header">
+        <div class="header__container container">
+            <a class="header__logo" href="/">Электронная библиотека</a>
+            <nav class="navigation">
+                <a class="navigation__link" href="/">Каталог</a>
+                <a class="navigation__link navigation__link--active" href="/profile">
+                    Личный кабинет
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main container">
+        <h1>Личный кабинет</h1>
+        <p id="profileMessage" role="status"></p>
+        <p id="profileGuest" hidden>
+            Для изменения профиля необходимо
+            <a href="/">войти в аккаунт через каталог</a>.
+        </p>
+
+        <div class="profile" id="profileContent" hidden>
+            <section class="profile__section">
+                <h2>Личные данные</h2>
+                <p>Роль: <span id="profileRole"></span></p>
+                <form class="profile__form" id="profileForm">
+                    <label class="profile__field">
+                        ФИО
+                        <input class="profile__input" name="full_name"
+                            maxlength="150" required autocomplete="name">
+                    </label>
+                    <label class="profile__field">
+                        Email (логин)
+                        <input class="profile__input" name="email"
+                            type="email" required autocomplete="email">
+                    </label>
+                    <label class="profile__field">
+                        Текущий пароль для изменения email
+                        <input class="profile__input" name="current_password"
+                            type="password" autocomplete="current-password">
+                    </label>
+                    <button class="button button--primary" type="submit">
+                        Сохранить изменения
+                    </button>
+                </form>
+            </section>
+
+            <section class="profile__section">
+                <h2>Изменить пароль</h2>
+                <form class="profile__form" id="passwordForm">
+                    <label class="profile__field">
+                        Текущий пароль
+                        <input class="profile__input" name="current_password"
+                            type="password" required autocomplete="current-password">
+                    </label>
+                    <label class="profile__field">
+                        Новый пароль
+                        <input class="profile__input" name="new_password"
+                            type="password" minlength="8" maxlength="128"
+                            required autocomplete="new-password">
+                    </label>
+                    <label class="profile__field">
+                        Повторите новый пароль
+                        <input class="profile__input" name="confirm_password"
+                            type="password" minlength="8" maxlength="128"
+                            required autocomplete="new-password">
+                    </label>
+                    <button class="button button--primary" type="submit">
+                        Изменить пароль
+                    </button>
+                </form>
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">Электронная библиотека — 2026</div>
+    </footer>
+</body>
+</html>
