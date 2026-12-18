@@ -109,7 +109,7 @@
 4. Создать `.env` и указать настройки PostgreSQL:
 
    ```powershell
-   Copy-Item .env.example .env
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
 5. В `.env` задать `DB_PASSWORD` (пароль пользователя PostgreSQL), проверить `DB_USER` и выбрать `APP_MODE=demo` либо `APP_MODE=release`.
