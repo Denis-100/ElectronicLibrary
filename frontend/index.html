@@ -56,8 +56,40 @@
                     </button>
                 </form>
 
+                <button class="button" type="button" id="registerToggle">
+                    Регистрация
+                </button>
+
+                <form class="auth-form" id="registerForm" hidden>
+                    <label class="auth-form__label">
+                        Имя
+                        <input class="auth-form__input" type="text"
+                            name="full_name" maxlength="150" required autocomplete="name">
+                    </label>
+                    <label class="auth-form__label">
+                        Email
+                        <input class="auth-form__input" type="email"
+                            name="email" required autocomplete="email">
+                    </label>
+                    <label class="auth-form__label">
+                        Пароль
+                        <input class="auth-form__input" type="password"
+                            name="password" minlength="8" maxlength="128"
+                            required autocomplete="new-password">
+                    </label>
+                    <button class="button button--primary" type="submit">
+                        Создать аккаунт
+                    </button>
+                    <button class="button" type="button" id="registerCancel">
+                        Отмена
+                    </button>
+                </form>
+
+                <p class="auth-form__message" id="authMessage" role="status"></p>
+
                 <div class="account" id="userAccount" hidden>
                     <span class="account__name" id="userName"></span>
+                    <a class="account__link" href="/profile">Личный кабинет</a>
 
                     <button class="button" id="logoutButton">
                         Выйти
