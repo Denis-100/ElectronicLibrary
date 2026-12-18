@@ -1,10 +1,10 @@
 """Административные API управления учётными записями (КТ11)."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 from pydantic import BaseModel
 from typing import Literal
 
-from app.modules.users import list_users, set_user_active, set_user_role
+from app.modules.users import get_user_activity, list_users, set_user_active, set_user_role
 from app.routes.auth import (
     invalidate_user_sessions, public_user, require_admin
 )
@@ -32,6 +32,18 @@ async def get_users(
         raise HTTPException(400, detail=str(exc)) from exc
 
     return [public_user(user) for user in users]
+
+
+@router.get("/{user_id}/activity")
+async def user_activity(
+    request: Request, response: Response, user_id: int = Path(ge=1, le=2_147_483_647)
+):
+    await require_admin(request)
+    activity = await get_user_activity(request.app.state.pool, user_id)
+    if activity is None:
+        raise HTTPException(404, detail="Пользователь не найден", headers={"Cache-Control": "no-store"})
+    response.headers["Cache-Control"] = "no-store"
+    return activity
 
 
 @router.patch("/{user_id}/active")

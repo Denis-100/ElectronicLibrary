@@ -2,8 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Журнал действий — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
-<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/logs.js?v=b89bbaf18d45" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b7b4676f7919">
+<link rel="stylesheet" href="/static/css/admin-activity.css?v=b7b4676f7919">
+<script src="/static/js/shell.js?v=b7b4676f7919" defer></script><script src="/static/js/logs.js?v=b7b4676f7919" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -48,9 +49,10 @@
                     <option value="failure">Ошибка</option>
                 </select></label>
 
-                <label>Пользователь<input class="search__input" id="userFilter"
-                    type="number" min="1"
-                    placeholder="ID пользователя"></label>
+                <label>Автор действия<input class="search__input" id="userFilter"
+                    type="number" min="1" max="2147483647" placeholder="ID пользователя"></label>
+                <label id="subjectUserFilterField" hidden>Аккаунт, с которым работали<input class="search__input" id="subjectUserFilter"
+                    type="number" min="1" max="2147483647" placeholder="ID аккаунта" disabled></label>
 
                 <label>
                     С
@@ -68,6 +70,7 @@
 
             </form>
 
+            <p id="logUserScope" class="admin-activity-scope" hidden></p>
             <p id="logsCount" class="muted" role="status"></p>
 
             <div class="logs__table-wrapper" tabindex="0" role="region" aria-label="Записи журнала">
@@ -75,7 +78,7 @@
                     <thead>
                         <tr>
                             <th>Дата и время</th>
-                            <th>Пользователь</th>
+                            <th>Автор действия</th>
                             <th>Действие</th>
                             <th>Объект</th>
                             <th>Результат</th>

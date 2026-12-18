@@ -166,6 +166,53 @@ async def list_users(
 
     return [User(**dict(row)) for row in rows]
 
+
+async def get_user_activity(pool: asyncpg.Pool, user_id: int) -> dict | None:
+    """One read-only view over account metadata and its two log relationships."""
+    async with pool.acquire() as conn, conn.transaction(
+        isolation="repeatable_read", readonly=True
+    ):
+        identity = await conn.fetchrow(
+            """
+            SELECT id, full_name, role, is_active, created_at
+            FROM users WHERE id = $1
+            """,
+            user_id,
+        )
+        if identity is None:
+            return None
+
+        stats = await conn.fetchrow(
+            """
+            SELECT COUNT(*) FILTER (WHERE user_id = $1) AS actions_performed,
+                   COUNT(*) FILTER (
+                       WHERE entity_type = 'user' AND entity_id = $1
+                   ) AS actions_about_account,
+                   MAX(created_at) FILTER (
+                       WHERE user_id = $1 AND action = 'login' AND result = 'success'
+                   ) AS last_successful_login
+            FROM action_logs
+            WHERE user_id = $1 OR (entity_type = 'user' AND entity_id = $1)
+            """,
+            user_id,
+        )
+        recent = await conn.fetch(
+            """
+            SELECT action, result, created_at,
+                   CASE
+                       WHEN user_id = $1 AND entity_type = 'user' AND entity_id = $1 THEN 'both'
+                       WHEN user_id = $1 THEN 'actor'
+                       ELSE 'subject'
+                   END AS relation
+            FROM action_logs
+            WHERE user_id = $1 OR (entity_type = 'user' AND entity_id = $1)
+            ORDER BY created_at DESC, id DESC
+            LIMIT 6
+            """,
+            user_id,
+        )
+    return {"user": dict(identity), **dict(stats), "recent": [dict(row) for row in recent]}
+
 async def update_user(
     pool: asyncpg.Pool,
     user_id: int,

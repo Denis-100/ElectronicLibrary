@@ -43,7 +43,9 @@ async def get_action_logs(
     user_id: int | None = None,
     result: str | None = None,
     start_date: date | None = None,
-    end_date: date | None = None
+    end_date: date | None = None,
+    *,
+    subject_user_id: int | None = None
 ) -> list[dict]:
 
     if start_date and end_date and start_date > end_date:
@@ -54,6 +56,9 @@ async def get_action_logs(
 
     if user_id is not None and user_id <= 0:
         raise ValueError("Некорректный ID пользователя")
+
+    if subject_user_id is not None and not 1 <= subject_user_id <= 2_147_483_647:
+        raise ValueError("Некорректный ID аккаунта")
 
     async with pool.acquire() as conn:
 
@@ -77,13 +82,19 @@ async def get_action_logs(
                 OR timezone(INTERVAL '3 hours', l.created_at)::DATE <= $5
             )
 
+            AND (
+                $6::INTEGER IS NULL
+                OR (l.entity_type = 'user' AND l.entity_id = $6)
+            )
+
             ORDER BY l.created_at DESC, l.id DESC
             """,
             action,
             user_id,
             result,
             start_date,
-            end_date
+            end_date,
+            subject_user_id
         )
 
     logs = []

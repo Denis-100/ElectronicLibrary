@@ -30,11 +30,37 @@ const entityNames = {
 let filterTimer
 let logsController
 
+const filters = {
+    action: "actionFilter",
+    result: "resultFilter",
+    user_id: "userFilter",
+    subject_user_id: "subjectUserFilter",
+    start_date: "startDate",
+    end_date: "endDate",
+}
+const actorInput = document.getElementById(filters.user_id)
+const subjectInput = document.getElementById(filters.subject_user_id)
+const initialFilters = new URLSearchParams(location.search)
+
 async function init() {
     const user = await Library.ready
     if (!["librarian", "admin"].includes(user?.role)) {
         Library.deny(logsMessage, user)
         return
+    }
+    const isAdmin = user.role === "admin"
+    if (!isAdmin && initialFilters.has("subject_user_id")) {
+        Library.notice(logsMessage, "Журнал действий с конкретным аккаунтом доступен только администратору.", true)
+        return
+    }
+    document.getElementById("subjectUserFilterField").hidden = !isAdmin
+    subjectInput.disabled = !isAdmin
+    for (const [parameter, id] of Object.entries(filters)) {
+        const field = document.getElementById(id)
+        if (!field.disabled && initialFilters.has(parameter)) {
+            field.value = initialFilters.get(parameter)
+            if (!field.checkValidity()) field.value = ""
+        }
     }
     logsPanel.hidden = false
     await loadLogs()
@@ -42,24 +68,26 @@ async function init() {
 
 function getFilters() {
     const params = new URLSearchParams()
-
-    const filters = {
-        action: "actionFilter",
-        result: "resultFilter",
-        user_id: "userFilter",
-        start_date: "startDate",
-        end_date: "endDate",
-    }
-
     for (const [parameter, id] of Object.entries(filters)) {
-        const value = document.getElementById(id).value
-
-        if (value) {
-            params.set(parameter, value)
-        }
+        const field = document.getElementById(id)
+        if (!field.disabled && field.value) params.set(parameter, field.value)
     }
-
     return params
+}
+
+function reflectFilters(params) {
+    const url = new URL(location.href)
+    for (const name of Object.keys(filters)) {
+        if (params.has(name)) url.searchParams.set(name, params.get(name))
+        else url.searchParams.delete(name)
+    }
+    if (url.href !== location.href) history.replaceState(history.state, "", url)
+    const scope = document.getElementById("logUserScope")
+    const parts = []
+    if (params.has("user_id")) parts.push(`Автор действий: №${params.get("user_id")}`)
+    if (params.has("subject_user_id")) parts.push(`Действия с аккаунтом: №${params.get("subject_user_id")}`)
+    scope.textContent = parts.join(". ")
+    scope.hidden = parts.length === 0
 }
 
 async function loadLogs() {
@@ -79,6 +107,7 @@ async function loadLogs() {
 
     try {
         const params = getFilters()
+        reflectFilters(params)
         const response = await fetch(`/api/logs?${params}`, {
             signal: controller.signal,
         })
@@ -176,25 +205,18 @@ function renderLog(log) {
 
 logsFilters.addEventListener("submit", (event) => {
     event.preventDefault()
+    if (logsFilters.reportValidity()) loadLogs()
 })
 
 logsFilters.addEventListener("change", (event) => {
-    if (event.target.id !== "userFilter") {
-        loadLogs()
-    }
+    if (event.target !== actorInput && event.target !== subjectInput && logsFilters.reportValidity()) loadLogs()
 })
 
-document.getElementById("userFilter").addEventListener("input", () => {
+for (const field of [actorInput, subjectInput]) field.addEventListener("input", () => {
     clearTimeout(filterTimer)
-
-    if (logsController) {
-        logsController.abort()
-    }
-
+    logsController?.abort()
     filterTimer = setTimeout(() => {
-        if (logsFilters.reportValidity()) {
-            loadLogs()
-        }
+        if (logsFilters.reportValidity()) loadLogs()
     }, 300)
 })
 

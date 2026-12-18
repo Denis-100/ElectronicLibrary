@@ -1,0 +1,25 @@
+/* Admin activity only. Keep the existing shared shell and role controls. */
+.user-row-activity { margin-top: .48rem; min-height: 44px; padding: .38rem .72rem; }
+.admin-activity { max-width: min(660px, calc(100vw - 24px)); padding: clamp(14px, 3vw, 25px); }
+.admin-activity .dialog-head { margin-bottom: .35rem; }
+.admin-activity-identity { color: var(--muted); font-size: .91rem; overflow-wrap: anywhere; margin-bottom: 1rem; }
+.admin-activity-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: 0 0 .85rem; }
+.admin-activity-stats > div { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: .65rem .75rem; min-width: 0; }
+.admin-activity-stats .admin-activity-last { grid-column: 1 / -1; background: var(--soft); }
+.admin-activity-stats dt { color: var(--muted); font-size: .79rem; }
+.admin-activity-stats dd { margin: .2rem 0 0; font-size: 1.15rem; line-height: 1.3; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.admin-activity-journal { display: flex; flex-wrap: wrap; gap: .45rem; }
+.admin-activity-journal .button { min-height: 44px; white-space: normal; }
+.admin-activity-hint { color: var(--muted); font-size: .81rem; }
+#userActivityBody > .admin-activity-hint { margin-top: .38rem; }
+.admin-activity-recent { margin-top: 1.15rem; }
+.admin-activity-records { list-style: none; margin: .45rem 0 0; padding: 0; }
+.admin-activity-records li { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; gap: .42rem .65rem; align-items: start; padding: .5rem 0; border-top: 1px solid var(--line); }
+.admin-activity-entry { display: grid; gap: .08rem; min-width: 0; overflow-wrap: anywhere; }
+.admin-activity-records time { color: var(--muted); font-size: .8rem; }
+.admin-activity-scope { justify-self: start; padding: .4rem .65rem; border-inline-start: 2px solid var(--brand); background: var(--soft); color: var(--brand-dark); font-size: .84rem; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+    .admin-activity-records li { grid-template-columns: minmax(0, 1fr) max-content; }
+    .admin-activity-entry { grid-column: 1 / -1; }
+    .admin-activity-journal .button { flex: 1 1 12rem; }
+}
