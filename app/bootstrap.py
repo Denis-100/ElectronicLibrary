@@ -9,10 +9,12 @@ import asyncpg
 from app.database import create_pool
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
-REQUIRED_TABLES = {
+CORE_TABLES = {
     "users", "genres", "books", "book_copies",
     "reservations", "loans", "action_logs",
 }
+REQUIRED_TABLES = CORE_TABLES | {"notifications"}
+NOTIFICATIONS_MIGRATION = "003_notifications.sql"
 DEMO_SEEDS = (
     "seed_demo.sql",
     "seed_demo_users.sql",
@@ -106,12 +108,17 @@ async def prepare_database() -> tuple[asyncpg.Pool, str, str]:
                     await conn.execute(
                         (SQL_DIR / "schema.sql").read_text(encoding="utf-8")
                     )
-                elif not REQUIRED_TABLES.issubset(existing_tables):
-                    missing = ", ".join(sorted(REQUIRED_TABLES - existing_tables))
+                elif not CORE_TABLES.issubset(existing_tables):
+                    missing = ", ".join(sorted(CORE_TABLES - existing_tables))
                     raise RuntimeError(
                         f"БД '{name}' уже существует, но схема неполная "
                         f"(нет: {missing}). Проверьте SQL-миграции вручную: "
                         "существующие данные не изменены."
+                    )
+
+                elif "notifications" not in existing_tables:
+                    await conn.execute(
+                        (SQL_DIR / NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
                     )
 
                 if mode == "demo":

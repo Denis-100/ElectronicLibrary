@@ -112,3 +112,18 @@ window.Library = (() => {
     }
     return {$, api, ready, notice, node, status, roleNames, initials, openLogin, deny, busy}
 })()
+
+// Keep additions common to all screens and inherit the deployed asset version.
+;(() => {
+    const source = new URL(document.currentScript.src)
+    const stylesheet = document.createElement("link")
+    stylesheet.rel = "stylesheet"
+    const css = new URL("../css/notifications.css",source)
+    css.search = source.search
+    stylesheet.href = css
+    const script = document.createElement("script")
+    const js = new URL("./notifications.js",source)
+    js.search = source.search
+    script.src = js
+    document.head.append(stylesheet,script)
+})()

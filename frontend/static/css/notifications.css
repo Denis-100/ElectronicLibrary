@@ -1,0 +1,32 @@
+.notifications__trigger {
+    position: relative; flex: none; gap: 5px;
+    min-width: 44px; padding-inline: 8px;
+}
+.notifications__icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.notifications__badge {
+    display: inline-grid; place-items: center; min-width: 19px; height: 19px;
+    padding-inline: 3px; border-radius: 999px;
+    font-size: .68rem; background: var(--brand); color: white;
+}
+.notifications.dialog { max-width: min(553px,calc(100vw - 28px)); }
+.notifications__commands {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; margin-block: 4px 10px;
+}
+.notifications__commands .muted { margin: 0; }
+.notifications__list { list-style: none; display: grid; gap: 8px; margin: 12px 0; padding: 0; }
+.notifications__item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px 13px;
+    padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0;
+}
+.notifications__item--unread { border-left: 3px solid var(--brand); background: var(--soft); }
+.notifications__body { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.notifications__body .muted { margin: 0; }
+.notifications__state { flex: 0 0 auto; max-width: 100%; }
+.notifications__state .button--text { width: auto; margin: 0; }
+@media(max-width:500px) {
+    .notifications__item { align-items: flex-start; flex-direction: column; }
+    .account-area:has(.notifications__trigger:not([hidden])) { gap: 7px; }
+    .account-area:has(.notifications__trigger:not([hidden])) .identity { flex: 1 1 88px; }
+    .account-area:has(.notifications__trigger:not([hidden])) .identity-text { min-width: 0; }
+}

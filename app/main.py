@@ -13,6 +13,7 @@ from app.routes.action_logs import router as logs_router
 from app.routes.users import router as users_router
 from app.routes.personal import router as personal_router
 from app.routes.loans import router as loans_router
+from app.routes.notifications import router as notifications_router
 
 from fastapi import FastAPI, Request
 from pathlib import Path
@@ -58,6 +59,7 @@ app.include_router(logs_router)
 app.include_router(users_router)
 app.include_router(personal_router)
 app.include_router(loans_router)
+app.include_router(notifications_router)
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent

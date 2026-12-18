@@ -2,6 +2,7 @@ import asyncpg
 from datetime import datetime, timedelta, timezone, date
 from app.models import Loan
 from app.modules.action_logs import record_action
+from app.modules.notifications import add_notification
 
 
 async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: int) -> Loan:
@@ -34,9 +35,9 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
             if not staff or not staff["is_active"] or staff["role"] not in ("librarian", "admin"):
                 raise ValueError("Недостаточно прав для выдачи книги")
 
-            book_id = await conn.fetchval(
+            book = await conn.fetchrow(
                 """
-                SELECT b.id FROM books b
+                SELECT b.id, b.title FROM books b
                 JOIN book_copies bc ON bc.book_id = b.id
                 WHERE bc.id = $1 AND b.is_active = TRUE
                 FOR UPDATE OF b
@@ -44,7 +45,7 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
                 copy_id
             )
 
-            if book_id is None:
+            if book is None:
                 raise ValueError("Книга не найдена или архивирована")
 
             copy_exists = await conn.fetchval(
@@ -56,7 +57,7 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
                 FOR UPDATE
                 """,
                 copy_id,
-                book_id
+                book["id"]
             )
 
             if copy_exists is None:
@@ -142,6 +143,8 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
                 new_values=loan.model_dump(mode="json")
             )
 
+            await add_notification(conn, user_id, "loan_issued", loan.id, book["title"])
+
             return loan
 
 async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
@@ -202,6 +205,16 @@ async def return_book(pool: asyncpg.Pool, loan_id: int, staff_id: int) -> Loan:
                 old_values=Loan(**dict(old_row)).model_dump(mode="json"),
                 new_values=loan.model_dump(mode="json")
             )
+
+            title = await conn.fetchval(
+                """
+                SELECT b.title FROM books b
+                JOIN book_copies bc ON bc.book_id = b.id
+                WHERE bc.id = $1
+                """,
+                loan.copy_id,
+            )
+            await add_notification(conn, loan.user_id, "loan_returned", loan.id, title)
 
             return loan
 

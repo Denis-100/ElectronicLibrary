@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from app.models import Reservation
 from app.modules.availability import is_copy_occupied
 from app.modules.action_logs import record_action
+from app.modules.notifications import add_notification
 
 async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reservation:
 
@@ -25,16 +26,16 @@ async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reserv
             if not can_reserve:
                 raise ValueError("Читатель не найден или недоступен")
 
-            book_exists = await conn.fetchval(
+            book_title = await conn.fetchval(
                 """
-                SELECT id FROM books
+                SELECT title FROM books
                 WHERE id = $1 AND is_active = TRUE
                 FOR UPDATE
                 """,
                 book_id
             )
 
-            if book_exists is None:
+            if book_title is None:
                 raise ValueError("Книга не найдена или архивирована")
 
             copies = await conn.fetch(
@@ -109,6 +110,10 @@ async def reserve_book(pool: asyncpg.Pool, user_id: int, book_id: int) -> Reserv
                     entity_id=reservation.id,
                     user_id=user_id,
                     new_values=reservation.model_dump(mode="json")
+                )
+
+                await add_notification(
+                    conn, user_id, "reservation_created", reservation.id, book_title
                 )
 
                 return reservation

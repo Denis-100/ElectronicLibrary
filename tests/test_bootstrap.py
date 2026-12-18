@@ -247,3 +247,33 @@ def test_existing_database_without_maintenance_connect_permission(monkeypatch):
 
     monkeypatch.setattr(bootstrap, "create_pool", create_pool)
     assert asyncio.run(bootstrap.open_or_create_database("electronic_library")) is target
+
+
+def test_existing_core_schema_adds_only_notifications_once(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_MODE", "release")
+    monkeypatch.setenv("DB_NAME", "electronic_library")
+    migration = (bootstrap.SQL_DIR / bootstrap.NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
+    (tmp_path / bootstrap.NOTIFICATIONS_MIGRATION).write_text(migration, encoding="utf-8")
+    monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
+
+    class MigrationConnection(FakeConnection):
+        async def execute(self, sql, *args):
+            if sql == migration:
+                self.tables.add("notifications")
+            await super().execute(sql, *args)
+
+    conn = MigrationConnection(bootstrap.CORE_TABLES)
+
+    async def open_pool(name):
+        return FakePool(conn)
+
+    monkeypatch.setattr(bootstrap, "open_or_create_database", open_pool)
+
+    async def check():
+        for _ in range(2):
+            pool, _, _ = await bootstrap.prepare_database()
+            await pool.close()
+        assert conn.commands.count(migration) == 1
+        assert conn.tables == bootstrap.REQUIRED_TABLES
+
+    asyncio.run(check())

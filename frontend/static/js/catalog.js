@@ -79,6 +79,7 @@
             await busy(button,async () => {
                 try {
                     await api(`/api/books/${book.id}/reserve`,{method:"POST"})
+                    window.dispatchEvent(new Event("library:notification"))
                     notice($("message"),`Книга «${book.title}» зарезервирована на 48 часов.`)
                     const link = node("a","Открыть мои резервы","button button--text")
                     link.href = "/profile"
