@@ -2,8 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Рабочее место — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css">
-<script src="/static/js/shell.js" defer></script><script src="/static/js/staff.js" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
+<link rel="stylesheet" href="/static/css/workspace.css?v=b89bbaf18d45">
+<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/staff.js?v=b89bbaf18d45" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -15,13 +16,52 @@
 <div class="workspace">
 <header class="topbar"><span class="topbar-title">Рабочее место</span>
 <div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
-<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
 <p id="shellMessage" class="notice shell-message" role="status"></p>
-<main id="main" class="main">
-<div class="page-heading"><p class="eyebrow">Работа с фондом</p><h1>Рабочее место библиотекаря</h1><p>Управление книгами, выдачей и возвратом экземпляров.</p></div><p id="staffMessage" class="notice" role="status"></p>
-<div id="staffPanel" hidden><nav class="actions" aria-label="Операции с фондом"><a class="button button--primary" href="#circulation">Выдать книгу</a><a class="button button--quiet" href="#activeIssuesHeading">Возврат книги</a><a class="button button--quiet" href="#bookFund">Книжный фонд</a></nav><div class="section-head" id="bookFund"><h2>Книжный фонд</h2><button class="button button--primary" id="newBook">Добавить книгу</button></div><label class="inline-search">Поиск в фонде<input type="search" id="staffSearch" placeholder="Название или автор"></label><div class="table-wrap responsive-table staff-table"><table><thead><tr><th>Название / автор</th><th>Год</th><th>Действия</th></tr></thead><tbody id="staffBooks"></tbody></table></div>
-<dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
-<section class="panel" id="circulation"><h2>Выдача книги</h2><form id="issueForm" class="filter-panel"><label>Читатель<select id="issueReader" required><option value="">Выберите читателя</option></select></label><label>Экземпляр<select id="issueCopy" required><option value="">Выберите экземпляр</option></select></label><button class="button button--primary" type="submit">Выдать книгу</button></form><p id="circulationMessage" class="notice" role="status"></p><h2 id="activeIssuesHeading">Активные выдачи</h2><div id="activeIssues" class="records"></div></section></div>
+<main id="main" class="main work-main">
+  <div class="work-intro">
+    <div><p class="eyebrow">Работа с фондом</p><h1>Рабочее место библиотекаря</h1><p class="work-lead">Книги фонда, новая выдача и возвраты в одном разделе.</p></div>
+  </div>
+  <p id="staffMessage" class="notice" role="status"></p>
+  <div id="staffPanel" hidden>
+    <nav class="work-shortcuts" aria-label="Операции с фондом">
+      <a href="#bookFund">Книжный фонд</a>
+      <a href="#circulation">Выдать книгу</a>
+      <a href="#activeIssuesHeading">Принять возврат</a>
+    </nav>
+    <div class="staff-desk">
+      <section id="bookFund" class="work-card staff-fund" aria-labelledby="staffFundHeading">
+        <header class="work-card-head">
+          <div><h2 id="staffFundHeading">Книжный фонд</h2><p class="muted">Добавление, редактирование и архивирование книг.</p></div>
+          <button type="button" class="button button--primary" id="newBook"><span aria-hidden="true">+</span> Добавить книгу</button>
+        </header>
+        <div class="staff-find">
+          <div class="staff-find-label"><label for="staffSearch">Поиск в фонде</label><output id="staffBookCount" for="staffSearch" aria-live="polite" class="work-counter"></output></div>
+          <div class="staff-search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.6"/><path d="m15 15 4 4"/></svg><input type="search" id="staffSearch" placeholder="Название или автор"></div>
+        </div>
+        <div class="table-wrap responsive-table staff-table">
+          <table><thead><tr><th scope="col">Книга / автор</th><th scope="col">Год</th><th scope="col">Действия</th></tr></thead><tbody id="staffBooks"></tbody></table>
+        </div>
+      </section>
+      <div class="staff-service">
+        <section class="work-card staff-issue" id="circulation" aria-labelledby="issueHeading">
+          <header class="work-card-head"><div><h2 id="issueHeading">Выдача книги</h2><p class="muted">Выберите читателя и доступный экземпляр.</p></div></header>
+          <form id="issueForm" class="staff-issue-form">
+            <label>Читатель<select id="issueReader" required><option value="">Выберите читателя</option></select></label>
+            <label>Экземпляр<select id="issueCopy" required><option value="">Выберите экземпляр</option></select></label>
+            <button class="button button--primary" type="submit">Выдать книгу</button>
+          </form>
+          <p id="circulationMessage" class="notice" role="status"></p>
+        </section>
+        <section class="work-card staff-returns" aria-labelledby="activeIssuesHeading">
+          <header class="work-card-head"><div><h2 id="activeIssuesHeading">Активные выдачи</h2><p class="muted">Действующие экземпляры и сроки возврата.</p></div><output id="activeIssueCount" class="work-counter" aria-label="Число активных выдач"></output></header>
+          <div id="activeIssues" class="records"></div>
+          <p id="returnMessage" class="notice" role="status"></p>
+        </section>
+      </div>
+    </div>
+    <dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><div class="staff-book-options"><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label></div><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
+  </div>
 </main>
 </div></div>
 <dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>

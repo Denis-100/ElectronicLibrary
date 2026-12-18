@@ -2,8 +2,8 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Журнал действий — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css">
-<script src="/static/js/shell.js" defer></script><script src="/static/js/logs.js" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
+<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/logs.js?v=b89bbaf18d45" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -15,11 +15,11 @@
 <div class="workspace">
 <header class="topbar"><span class="topbar-title">Журнал действий</span>
 <div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
-<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
 <p id="shellMessage" class="notice shell-message" role="status"></p>
 <main id="main" class="main"><div class="page-heading"><p class="eyebrow">Работа с фондом</p><h1>Журнал действий</h1><p>История операций, изменений и ошибок.</p></div>
 
-        <p id="logsMessage" role="status"></p>
+        <p id="logsMessage" class="notice" role="status"></p>
 
         <section id="logsPanel" hidden>
 
@@ -62,15 +62,15 @@
                     <input class="search__input" id="endDate" type="date">
                 </label>
 
-                <button class="button" type="reset">
+                <button class="button button--quiet" type="reset">
                     Сбросить
                 </button>
 
             </form>
 
-            <p id="logsCount"></p>
+            <p id="logsCount" class="muted" role="status"></p>
 
-            <div class="logs__table-wrapper">
+            <div class="logs__table-wrapper" tabindex="0" role="region" aria-label="Записи журнала">
                 <table class="logs__table">
                     <thead>
                         <tr>

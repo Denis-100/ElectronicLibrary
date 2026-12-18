@@ -2,6 +2,11 @@
     const {$,api,ready,notice,node,status,roleNames,deny,busy}=Library
     const form=$("usersFilters"),list=$("usersBody")
     let timer,controller
+    function labelCell(cell, title) {
+        const label = node("span",title,"table-cell-label")
+        label.setAttribute("aria-hidden","true")
+        cell.prepend(label)
+    }
     function row(user){
         const tr=node("tr"),identity=node("td"),name=node("strong",user.full_name),email=node("span",user.email+" · №"+user.id,"muted")
         identity.append(name,email)
@@ -21,7 +26,9 @@
             if(!confirm(`${toggle.textContent} аккаунт ${user.full_name}?`))return
             await busy(toggle,async()=>{try{await api(`/api/users/${user.id}/active`,{method:"PATCH",body:{is_active:!user.is_active}});await load();notice($("usersMessage"),"Статус изменён.")}catch(error){notice($("usersMessage"),error.message,true)}})
         })
-        actions.append(save,toggle);controls.append(actions);tr.append(identity,role,state,controls);return tr
+        actions.append(save,toggle);controls.append(actions)
+        labelCell(role,"Роль");labelCell(state,"Статус");labelCell(controls,"Действия")
+        tr.append(identity,role,state,controls);return tr
     }
     async function load(){
         clearTimeout(timer);controller?.abort();controller=new AbortController();const signal=controller.signal

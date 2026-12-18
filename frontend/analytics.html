@@ -2,8 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Аналитика — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css">
-<script src="/static/js/shell.js" defer></script><script src="/static/js/export.js" defer></script><script src="/static/js/analytics.js" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
+<link rel="stylesheet" href="/static/css/workspace.css?v=b89bbaf18d45">
+<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/export.js?v=b89bbaf18d45" defer></script><script src="/static/js/analytics.js?v=b89bbaf18d45" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -15,53 +16,39 @@
 <div class="workspace">
 <header class="topbar"><span class="topbar-title">Аналитика</span>
 <div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
-<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
 <p id="shellMessage" class="notice shell-message" role="status"></p>
-<main id="main" class="main"><div class="page-heading"><p class="eyebrow">Работа с фондом</p><h1>Аналитика</h1><p>Выдачи, возвраты и популярность книг за выбранный период.</p></div>
-
-        <form class="filter-panel" id="periodForm" hidden>
-
-            <label>
-                Начало периода
-                <input class="search__input"
-                    type="date" id="startDate" required>
-            </label>
-
-            <label>
-                Конец периода
-                <input class="search__input"
-                    type="date" id="endDate" required>
-            </label>
-
-            <button class="button button--primary" type="submit">
-                Обновить
-            </button>
-
-            <button class="button" type="button" id="exportAnalytics">
-                Скачать отчёт CSV
-            </button>
-
-        </form>
-
-        <p id="exportMessage" role="status"></p>
-
-        <p id="analyticsMessage" role="status"></p>
-
-        <section id="analyticsPanel" hidden>
-
-            <div class="analytics__metrics" id="metrics"></div>
-
-            <section class="panel analytics__chart">
-                <h2>Популярность книг</h2>
-                <div id="popularBooks"></div>
-            </section>
-
-            <section class="panel analytics__chart">
-                <h2>Выдачи по жанрам</h2>
-                <div id="genreStatistics"></div>
-            </section>
-
-        </section></main>
+<main id="main" class="main work-main">
+  <div class="work-intro">
+    <div><p class="eyebrow">Работа с фондом</p><h1>Аналитика</h1><p class="work-lead">Выдачи, возвраты и популярность книг за выбранный период.</p></div>
+  </div>
+  <form class="work-card analytics-period" id="periodForm" hidden aria-labelledby="periodHeading">
+    <header class="work-card-head"><div><h2 id="periodHeading">Период отчёта</h2><p class="muted">При изменении дат отчёт обновляется автоматически.</p></div><button class="button button--quiet" type="button" id="exportAnalytics"><span aria-hidden="true">↓</span> Скачать отчёт CSV</button></header>
+    <div class="analytics-period-controls">
+      <label>Начало периода<input class="search__input" type="date" id="startDate" required></label>
+      <label>Конец периода<input class="search__input" type="date" id="endDate" required></label>
+      <button class="button button--quiet" type="submit">Обновить сейчас</button>
+    </div>
+    <p id="exportMessage" class="work-note" role="status"></p>
+  </form>
+  <p id="analyticsMessage" class="work-note analytics-state" role="status"></p>
+  <section id="analyticsPanel" hidden aria-labelledby="circulationStatsHeading">
+    <section class="analytics-overview">
+      <header class="work-card-head"><div><h2 id="circulationStatsHeading">Сводка движения фонда</h2><p class="muted">Основные показатели за выбранные даты.</p></div></header>
+      <div class="analytics__metrics" id="metrics"></div>
+    </section>
+    <div class="analytics-charts">
+      <section class="work-card analytics__chart" aria-labelledby="rankingHeading">
+        <header class="work-card-head"><div><h2 id="rankingHeading">Популярность книг</h2><p class="muted">Лидеры по количеству выдач.</p></div></header>
+        <div id="popularBooks"></div>
+      </section>
+      <section class="work-card analytics__chart" aria-labelledby="genresHeading">
+        <header class="work-card-head"><div><h2 id="genresHeading">Выдачи по жанрам</h2><p class="muted">Доли от всех выдач за период.</p></div></header>
+        <div id="genreStatistics"></div>
+      </section>
+    </div>
+  </section>
+</main>
 </div></div>
 <dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
 <p class="muted" id="authHint">Войдите, чтобы резервировать книги и открыть личный кабинет.</p>

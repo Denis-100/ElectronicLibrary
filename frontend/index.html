@@ -2,8 +2,8 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Каталог — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css">
-<script src="/static/js/shell.js" defer></script><script src="/static/js/export.js" defer></script><script src="/static/js/catalog.js" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
+<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/export.js?v=b89bbaf18d45" defer></script><script src="/static/js/catalog.js?v=b89bbaf18d45" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -15,12 +15,52 @@
 <div class="workspace">
 <header class="topbar"><span class="topbar-title">Каталог</span>
 <div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
-<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
 <p id="shellMessage" class="notice shell-message" role="status"></p>
 <main id="main" class="main">
-<section class="catalog-intro"><div><p class="eyebrow">Библиотечный фонд</p><h1>Найдите следующую<br class="desktop-break"> книгу.</h1><p>Ищите по названию или автору, проверяйте наличие и резервируйте книги.</p></div><div class="intro-books" aria-hidden="true"><span>А</span><span>Я</span><span>Б</span></div></section>
-<form class="filter-panel" id="searchForm"><label class="search-wide">Поиск<input id="search" type="search" placeholder="Название или автор"></label><label>Жанр<select id="genreFilter"><option value="">Все жанры</option></select></label><label>Год<input id="yearFilter" type="number" min="1" max="32767" placeholder="Любой"></label><label>Наличие<select id="availabilityFilter"><option value="">Все книги</option><option value="true">В наличии</option><option value="false">Нет в наличии</option></select></label><label>Сортировка<select id="sortBy"><option value="title">Название</option><option value="author">Автор</option><option value="year">Год издания</option></select></label><label>Порядок<select id="sortOrder"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label><button id="resetFilters" type="button" class="button button--quiet">Сбросить</button></form>
-<div class="section-head"><div><h2>Книги</h2><p id="message" class="muted" role="status">Загрузка каталога…</p></div><div class="actions"><button id="exportAll" class="button button--quiet">Весь каталог CSV</button><button id="exportFiltered" class="button button--quiet">Результаты CSV</button></div></div><p id="exportMessage" class="notice" role="status"></p><div id="books" class="book-grid"></div>
+<section class="catalog-intro" aria-labelledby="catalog-title">
+    <div class="catalog-intro__copy">
+        <p class="eyebrow">Библиотечный фонд</p>
+        <h1 id="catalog-title">Каталог книг</h1>
+        <p>Найдите книгу по названию или автору, проверьте наличие и зарезервируйте свободный экземпляр.</p>
+    </div>
+    <div class="intro-books" aria-hidden="true"><span>А</span><span>Я</span><span>Б</span></div>
+</section>
+<section class="catalog-search" aria-labelledby="catalog-search-title">
+    <div class="section-head catalog-search__heading">
+        <h2 id="catalog-search-title">Поиск по фонду</h2>
+        <button id="resetFilters" type="button" class="button button--text" form="searchForm">Очистить фильтры</button>
+    </div>
+    <form class="catalog-search__form" id="searchForm" role="search" aria-label="Поиск и фильтры каталога">
+        <label class="catalog-search__query">Название или автор
+            <input id="search" type="search" placeholder="Например, Чехов" autocomplete="off">
+        </label>
+        <details class="catalog-search__advanced" id="catalogAdvanced" open>
+            <summary><span>Фильтры и сортировка</span><span id="activeCatalogFilters" class="muted" hidden></span></summary>
+            <div class="catalog-search__filters">
+                <label>Жанр<select id="genreFilter"><option value="">Все жанры</option></select></label>
+                <label>Год<input id="yearFilter" type="number" min="1" max="32767" placeholder="Любой"></label>
+                <label>Наличие<select id="availabilityFilter"><option value="">Все книги</option><option value="true">В наличии</option><option value="false">Нет в наличии</option></select></label>
+                <label>Сортировка<select id="sortBy"><option value="title">Название</option><option value="author">Автор</option><option value="year">Год издания</option></select></label>
+                <label>Порядок<select id="sortOrder"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
+            </div>
+        </details>
+    </form>
+</section>
+<section class="catalog-results" aria-labelledby="catalog-results-title">
+    <div class="section-head">
+        <div><h2 id="catalog-results-title">Книги</h2><p id="message" class="muted" role="status">Загрузка каталога…</p></div>
+        <details class="catalog-export">
+            <summary class="button button--quiet">Скачать CSV</summary>
+            <div class="catalog-export__actions">
+                <button id="exportAll" type="button" class="button button--quiet">Весь каталог</button>
+                <button id="exportFiltered" type="button" class="button button--quiet">Результаты поиска</button>
+            </div>
+        </details>
+    </div>
+    <p id="exportMessage" class="notice" role="status"></p>
+    <div id="books" class="book-grid"></div>
+</section>
 </main>
 </div></div>
 <dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>

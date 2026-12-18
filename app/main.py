@@ -63,34 +63,36 @@ app.include_router(loans_router)
 BASE_DIR = Path(__file__).resolve().parent.parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend" / "static"), name="static")
 
+
+def frontend_page(filename: str) -> FileResponse:
+    # A cached page must be checked before using it with a newer asset bundle.
+    return FileResponse(BASE_DIR / "frontend" / filename, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 async def root():
-    return FileResponse(BASE_DIR / "frontend" / "index.html")
+    return frontend_page("index.html")
 
 @app.get("/profile")
 async def profile_page():
-    return FileResponse(BASE_DIR / "frontend" / "profile.html")
+    return frontend_page("profile.html")
 
 
 @app.get("/staff")
 async def staff_page():
-    return FileResponse(BASE_DIR / "frontend" / "staff.html")
+    return frontend_page("staff.html")
 
 @app.get("/analytics")
 async def analytics_page():
-    return FileResponse(
-        BASE_DIR / "frontend" / "analytics.html"
-    )
+    return frontend_page("analytics.html")
 
 @app.get("/logs")
 async def logs_page():
-    return FileResponse(
-        BASE_DIR / "frontend" / "logs.html"
-    )
+    return frontend_page("logs.html")
 
 @app.get("/users")
 async def users_page():
-    return FileResponse(BASE_DIR / "frontend" / "users.html")
+    return frontend_page("users.html")
 
 
 @app.get("/api/health")

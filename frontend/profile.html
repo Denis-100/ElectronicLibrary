@@ -2,8 +2,8 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Личный кабинет — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css">
-<script src="/static/js/shell.js" defer></script><script src="/static/js/profile.js" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b89bbaf18d45">
+<script src="/static/js/shell.js?v=b89bbaf18d45" defer></script><script src="/static/js/profile.js?v=b89bbaf18d45" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -15,13 +15,13 @@
 <div class="workspace">
 <header class="topbar"><span class="topbar-title">Личный кабинет</span>
 <div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
-<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
 <p id="shellMessage" class="notice shell-message" role="status"></p>
 <main id="main" class="main">
 <div class="page-heading"><p class="eyebrow">Мой аккаунт</p><h1>Личный кабинет</h1><p>Ваши книги, резервы и настройки аккаунта.</p></div>
 <div id="profileGuest" class="empty-panel" hidden><h2>Войдите в аккаунт</h2><p>Личная история доступна после входа.</p><button class="button button--primary" data-login>Войти</button></div>
 <div id="profileContent" hidden>
-<section class="profile-banner"><span class="avatar avatar--large" id="profileAvatar"></span><div><h2 id="profileName"></h2><p id="profileRole"></p></div><a href="#settings" class="button button--quiet">Настройки</a></section>
+<section class="profile-banner"><span class="avatar avatar--large" id="profileAvatar" aria-hidden="true"></span><div><h2 id="profileName"></h2><p id="profileRole"></p></div><a href="#settings" class="button button--quiet">Настройки</a></section>
 <p id="profileMessage" class="notice" role="status"></p>
 <div class="summary-grid"><div class="summary"><span>Активные резервы</span><strong id="activeCount">—</strong></div><div class="summary"><span>Книги на руках</span><strong id="loanCount">—</strong></div><div class="summary"><span>Возвращено</span><strong id="returnedCount">—</strong></div></div>
 <section class="panel"><div class="section-head"><div><h2>Активные резервы</h2><p class="muted">Отменить можно только действующий резерв.</p></div><a href="/" class="button button--primary">Найти книгу</a></div><p id="historyMessage" class="notice" role="status"></p><div id="activeReservations" class="records"></div></section>

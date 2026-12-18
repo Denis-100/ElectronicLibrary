@@ -2,6 +2,17 @@
     const {$,api,ready,notice,node,status,openLogin,busy} = Library
     const form = $("searchForm"), list = $("books")
     let genres = new Map(), user, timer, controller
+    const compactLayout = window.matchMedia("(max-width: 740px)")
+    const updateFilterDisclosure = () => { $("catalogAdvanced").open = !compactLayout.matches }
+    updateFilterDisclosure()
+    compactLayout.addEventListener("change",updateFilterDisclosure)
+    function showActiveFilters() {
+        const count = ["genreFilter","yearFilter","availabilityFilter"].filter(id=>$(id).value).length
+            + Number($("sortBy").value!=="title" || $("sortOrder").value!=="asc")
+        const hint = $("activeCatalogFilters")
+        hint.textContent = `Выбрано: ${count}`
+        hint.hidden = count===0
+    }
     const palettes = [["#31594b","#dce8dc"],["#8b583e","#f0e2d4"],["#46586d","#e3e7ed"],["#725879","#ebe1ed"],["#836138","#efe6cf"],["#506c68","#dce9e5"]]
     function filters() {
         const p = new URLSearchParams()
@@ -12,53 +23,77 @@
         return p
     }
     function card(book,signal) {
-        const el = node("article",undefined,"book-card")
-        const art = node("div",undefined,"book-art")
-        const colors = palettes[book.genre_id % palettes.length]
-        art.style.setProperty("--cover",colors[0]); art.style.setProperty("--cover-bg",colors[1])
+        const card = node("article",undefined,"book-card")
+        const art = node("div",undefined,"book-card__art")
+        const [color,background] = palettes[book.genre_id % palettes.length] ?? palettes[0]
+        art.style.setProperty("--cover",color)
+        art.style.setProperty("--cover-bg",background)
         art.setAttribute("aria-hidden","true")
-        const cover = node("div",undefined,"book-cover")
-        cover.append(node("span",book.author),node("span",book.title))
+        const cover = node("div",undefined,"book-card__cover")
+        cover.append(node("span",book.author,"book-card__cover-author"),node("span",book.title,"book-card__cover-title"))
         art.append(cover)
-        const body = node("div",undefined,"book-body")
-        body.append(node("h3",book.title,"book-title"),node("p",book.author,"book-author"),node("p",[genres.get(book.genre_id),book.publication_year].filter(Boolean).join(" · "),"book-meta"))
-        const actions = node("div",undefined,"book-actions")
+
+        const title = node("h3",book.title,"book-card__title")
+        title.id = `book-title-${book.id}`
+        card.setAttribute("aria-labelledby",title.id)
+        const body = node("div",undefined,"book-card__body")
+        body.append(node("p",[genres.get(book.genre_id),book.publication_year].filter(Boolean).join(" · "),"book-card__meta"),
+                    title,node("p",book.author,"book-card__author"))
+
+        const actions = node("footer",undefined,"book-card__actions")
+        const canReserve = !user || user.role === "reader"
+        actions.classList.toggle("book-card__actions--readonly",!canReserve)
         let availability = status("Проверяем наличие")
+        availability.id = `book-availability-${book.id}`
         actions.append(availability)
-        const button = node("button",user ? "Зарезервировать" : "Войти для резерва","button button--primary")
-        button.type = "button";button.disabled = true
-        if (!user || user.role === "reader") actions.append(button)
+        const button = node("button","Проверяем наличие","button button--primary")
+        button.type = "button"
+        button.disabled = true
+        button.setAttribute("aria-describedby",availability.id)
+        if (canReserve) actions.append(button)
+
+        function showAvailability(label,tone,actionLabel,enabled = false) {
+            const next = status(label,tone)
+            next.id = availability.id
+            availability.replaceWith(next)
+            availability = next
+            button.textContent = actionLabel
+            button.disabled = !enabled
+        }
         async function refresh() {
+            button.disabled = true
             try {
                 const data = await api(`/api/books/${book.id}/availability`,{signal})
                 if(signal.aborted) return
-                const next = status(data.available_count ? `В наличии: ${data.available_count}` : "Нет в наличии",data.available_count ? "good" : "")
-                availability.replaceWith(next);availability = next
-                button.disabled = !data.available_count
+                const count = data?.available_count
+                if (!Number.isSafeInteger(count) || count < 0) throw new Error("Наличие не подтверждено")
+                if (count === 0) showAvailability("Нет в наличии","unavailable","Резерв недоступен")
+                else showAvailability(`В наличии: ${count}`,"good",user ? "Зарезервировать" : "Войти для резерва",true)
             } catch(error) {
-                if(signal.aborted) return
-                const next = status("Наличие неизвестно","warn")
-                availability.replaceWith(next);availability=next
+                if(!signal.aborted) showAvailability("Наличие неизвестно","warn","Резерв недоступен")
             }
         }
         button.addEventListener("click", async () => {
-            if(!user) {openLogin();return}
+            if (button.disabled || signal.aborted) return
+            if (!user) {openLogin();return}
             await busy(button,async () => {
                 try {
                     await api(`/api/books/${book.id}/reserve`,{method:"POST"})
                     notice($("message"),`Книга «${book.title}» зарезервирована на 48 часов.`)
-                    const link=node("a","Открыть мои резервы","button button--text");link.href="/profile"
+                    const link = node("a","Открыть мои резервы","button button--text")
+                    link.href = "/profile"
                     $("message").append(" ",link)
-                } catch(error){notice($("message"),error.message,true)}
+                } catch(error) {notice($("message"),error.message,true)}
             })
-            // busy() restores enabled state; availability is authoritative.
+            // После каждой попытки заново сверяем остаток, не меняем его в браузере.
             await refresh()
         })
-        el.append(art,body,actions)
+        card.append(art,body,actions)
         refresh()
-        return el
+        return card
     }
     async function load() {
+        showActiveFilters()
         clearTimeout(timer);controller?.abort()
         if(!form.checkValidity()){notice($("message"),"Проверьте год издания.",true);return}
         controller = new AbortController()
@@ -69,7 +104,7 @@
             if(signal.aborted)return
             list.replaceChildren(...books.map(b=>card(b,signal)))
             notice($("message"),`Найдено книг: ${books.length}`)
-            if(!books.length) list.append(node("p","Ничего не найдено. Попробуйте изменить фильтры.","empty-panel"))
+            if(!books.length) list.append(node("p","Ничего не найдено. Попробуйте изменить фильтры или очистить поиск.","empty-panel book-grid__empty"))
         }catch(error){if(!signal.aborted){list.replaceChildren();notice($("message"),error.message,true)}}
     }
     function schedule(){clearTimeout(timer);controller?.abort();timer=setTimeout(load,300)}

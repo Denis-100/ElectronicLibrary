@@ -5,8 +5,12 @@
     function renderBooks(){
         const search=$("staffSearch").value.trim().toLocaleLowerCase()
         const filtered=books.filter(b=>(b.title+" "+b.author).toLocaleLowerCase().includes(search))
+        $("staffBookCount").textContent=`Показано ${filtered.length} из ${books.length}`
         $("staffBooks").replaceChildren(...filtered.map(book=>{
-            const tr=node("tr"),title=node("td"),year=node("td",String(book.publication_year??"—")),controls=node("td"),actions=node("div",undefined,"actions")
+            const tr=node("tr"),title=node("td",undefined,"staff-book-name"),year=node("td",undefined,"staff-book-year"),controls=node("td",undefined,"staff-book-controls"),actions=node("div",undefined,"actions staff-book-actions")
+            const yearCaption=node("span","Год: ","staff-year-caption")
+            yearCaption.setAttribute("aria-hidden","true")
+            year.append(yearCaption,String(book.publication_year??"—"))
             title.append(node("strong",book.title),node("span",book.author,"muted"))
             const edit=node("button","Редактировать","button button--quiet"),archive=node("button","Архивировать","button button--danger")
             edit.type=archive.type="button";edit.addEventListener("click",()=>openBook(book))
@@ -17,7 +21,7 @@
             })
             actions.append(edit,archive);controls.append(actions);tr.append(title,year,controls);return tr
         }))
-        if(!filtered.length){const tr=node("tr"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
+        if(!filtered.length){const tr=node("tr",undefined,"staff-empty-row"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
     }
     function openBook(book){
         editingId=book?.id??null;form.reset();notice($("bookMessage"))
@@ -52,13 +56,14 @@
             const [options,loans]=await Promise.all([api("/api/loans/options"),api("/api/loans/active")])
             selectOptions($("issueReader"),options.readers,r=>`${r.full_name} · №${r.id}`,"Выберите читателя")
             copies=options.copies;renderCopies()
+            $("activeIssueCount").textContent=String(loans.length)
             $("activeIssues").replaceChildren(...loans.map(l=>{
                 const record=node("article",undefined,"record"),text=node("div"),button=node("button","Принять возврат","button button--primary")
-                text.append(node("h3",l.title),node("p",`${l.full_name} · ${l.inventory_number} · срок ${l.due_date}`))
+                text.append(node("h3",l.title),node("p",`${l.full_name} · ${l.inventory_number}`),node("p",`Срок возврата: ${l.due_date}`,"staff-loan-due"))
                 button.type="button";button.addEventListener("click",async()=>{
                     if(!confirm(`Принять возврат «${l.title}»?`))return
-                    await busy(button,async()=>{try{await api(`/api/loans/${l.id}/return`,{method:"POST"});await loadCirculation();notice($("circulationMessage"),"Возврат оформлен.")}
-                    catch(error){notice($("circulationMessage"),error.message,true)}})
+                    await busy(button,async()=>{try{await api(`/api/loans/${l.id}/return`,{method:"POST"});await loadCirculation();notice($("returnMessage"),"Возврат оформлен.")}
+                    catch(error){notice($("returnMessage"),error.message,true)}})
                 });record.append(text,button);return record
             }))
             if(!loans.length)$("activeIssues").append(node("p","Активных выдач нет.","muted"))

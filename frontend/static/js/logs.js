@@ -75,7 +75,7 @@ async function loadLogs() {
     
     logsBody.replaceChildren()
     logsCount.textContent = ""
-    logsMessage.textContent = "Загрузка журнала..."
+    Library.notice(logsMessage, "Загрузка журнала…")
 
     try {
         const params = getFilters()
@@ -99,7 +99,7 @@ async function loadLogs() {
 
         logsCount.textContent = `Найдено записей: ${data.length}`
 
-        logsMessage.textContent = data.length === 0 ? "Действия не найдены" : ""
+        Library.notice(logsMessage, data.length === 0 ? "Действия не найдены" : "")
 
         for (const log of data) {
             renderLog(log)
@@ -109,7 +109,7 @@ async function loadLogs() {
             return
         }
 
-        logsMessage.textContent = error.message
+        Library.notice(logsMessage, error.message, true)
     }
 }
 
