@@ -170,9 +170,10 @@ async def update_user(
     pool: asyncpg.Pool,
     user_id: int,
     full_name: str,
-    email: str
+    email: str,
+    current_password: str | None = None
 ) -> User:
-    """Изменить только собственные поля пользователя; права проверяет маршрут."""
+    """Изменить собственные поля; смена email требует повторной проверки пароля."""
     full_name = validate_full_name(full_name)
     email = validate_email(email)
 
@@ -185,6 +186,12 @@ async def update_user(
         )
         if old_row is None or not old_row["is_active"]:
             raise ValueError("Пользователь не найден или заблокирован")
+
+        if email != old_row["email"]:
+            if not current_password or not await asyncio.to_thread(
+                hasher.verify, current_password, old_row["password_hash"]
+            ):
+                raise ValueError("Для изменения email требуется текущий пароль")
 
         try:
             row = await conn.fetchrow(
