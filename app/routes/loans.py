@@ -2,7 +2,9 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.modules.loans import issue_book, return_book
+from app.modules.loans import (
+    issue_book, return_book, circulation_options, staff_active_loans
+)
 from app.routes.auth import require_staff
 
 router = APIRouter(prefix="/api/loans", tags=["Выдачи"])
@@ -31,3 +33,14 @@ async def return_loan(request: Request, loan_id: int):
         return await return_book(request.app.state.pool, loan_id, staff.id)
     except ValueError as exc:
         raise HTTPException(400, detail=str(exc)) from exc
+
+@router.get("/options")
+async def issue_options(request: Request):
+    await require_staff(request)
+    return await circulation_options(request.app.state.pool)
+
+
+@router.get("/active")
+async def active_loans(request: Request):
+    await require_staff(request)
+    return await staff_active_loans(request.app.state.pool)

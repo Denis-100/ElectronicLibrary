@@ -277,3 +277,46 @@ async def list_user_loans(pool: asyncpg.Pool, user_id: int) -> list[dict]:
             "overdue_days": calculate_overdue_days(loan)
         })
     return result
+
+
+async def circulation_options(pool: asyncpg.Pool) -> dict:
+    """Минимальные справочники для оформления выдачи сотрудником."""
+    async with pool.acquire() as conn:
+        readers = await conn.fetch(
+            "SELECT id, full_name FROM users WHERE role = 'reader' "
+            "AND is_active ORDER BY full_name, id"
+        )
+        copies = await conn.fetch(
+            """
+            SELECT bc.id, bc.inventory_number, b.title,
+                   r.user_id AS reserved_for
+            FROM book_copies bc
+            JOIN books b ON b.id = bc.book_id
+            LEFT JOIN reservations r ON r.copy_id = bc.id
+              AND r.status = 'active' AND r.expires_at > NOW()
+            WHERE bc.is_active AND b.is_active
+              AND NOT EXISTS (
+                  SELECT 1 FROM loans l
+                  WHERE l.copy_id = bc.id AND l.returned_at IS NULL
+              )
+            ORDER BY b.title, bc.inventory_number
+            """
+        )
+    return {"readers": [dict(row) for row in readers],
+            "copies": [dict(row) for row in copies]}
+
+
+async def staff_active_loans(pool: asyncpg.Pool) -> list[dict]:
+    """Выдачи, которые сотрудник может принять обратно."""
+    rows = await pool.fetch(
+        """
+        SELECT l.id, l.due_date, b.title, bc.inventory_number, u.full_name
+        FROM loans l
+        JOIN book_copies bc ON bc.id = l.copy_id
+        JOIN books b ON b.id = bc.book_id
+        JOIN users u ON u.id = l.user_id
+        WHERE l.returned_at IS NULL
+        ORDER BY l.due_date, l.id
+        """
+    )
+    return [dict(row) for row in rows]

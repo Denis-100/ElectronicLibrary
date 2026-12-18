@@ -88,6 +88,11 @@ async def logs_page():
         BASE_DIR / "frontend" / "logs.html"
     )
 
+@app.get("/users")
+async def users_page():
+    return FileResponse(BASE_DIR / "frontend" / "users.html")
+
+
 @app.get("/api/health")
 async def health(request: Request):
     pool = request.app.state.pool

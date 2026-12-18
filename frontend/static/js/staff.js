@@ -1,202 +1,79 @@
-const staffPanel = document.getElementById("staffPanel")
-const staffMessage = document.getElementById("staffMessage")
-const staffBooks = document.getElementById("staffBooks")
-const bookForm = document.getElementById("bookForm")
-const formTitle = document.getElementById("formTitle")
-
-const titleInput = document.getElementById("title")
-const authorInput = document.getElementById("author")
-const genreInput = document.getElementById("genre")
-const yearInput = document.getElementById("year")
-
-let editingId = null
-
-async function init() {
-    const response = await fetch("/api/auth/me")
-
-    if (!response.ok) {
-        staffMessage.textContent = "Войдите в аккаунт через каталог"
-        return
-    }
-
-    const user = await response.json()
-
-    if (!["librarian", "admin"].includes(user.role)) {
-        staffMessage.textContent = "Недостаточно прав"
-        return
-    }
-
-    await loadGenres()
-
-    staffPanel.hidden = false
-
-    await loadStaffBooks()
-}
-
-async function loadStaffBooks() {
-    const response = await fetch("/api/books")
-
-    if (!response.ok) {
-        staffMessage.textContent = "Ошибка загрузки книг"
-        return
-    }
-
-    const books = await response.json()
-
-    staffBooks.replaceChildren()
-
-    if (books.length === 0) {
-        staffBooks.textContent = "Книг пока нет"
-    }
-
-    for (const book of books) {
-        renderStaffBook(book)
-    }
-}
-
-function renderStaffBook(book) {
-    const card = document.createElement("article")
-    card.className = "book-card"
-
-    const title = document.createElement("h3")
-    title.className = "book-card__title"
-    title.textContent = book.title
-
-    const author = document.createElement("p")
-    author.className = "book-card__author"
-    author.textContent = book.author
-
-    const button = document.createElement("button")
-    button.className = "button button--primary"
-    button.textContent = "Редактировать"
-
-    button.addEventListener("click", () => {
-        editingId = book.id
-
-        titleInput.value = book.title
-        authorInput.value = book.author
-        genreInput.value = book.genre_id
-        yearInput.value = book.publication_year ?? ""
-
-        formTitle.textContent = "Редактирование книги"
-
-        bookForm.scrollIntoView()
-    })
-
-    const archiveButton = document.createElement("button")
-    archiveButton.className = "button button--danger"
-    archiveButton.textContent = "Архивировать"
-
-    archiveButton.addEventListener("click", async () => {
-        const confirmed = confirm(`Архивировать книгу «${book.title}»?`)
-
-        if (!confirmed) {
-            return
-        }
-
-        try {
-            const response = await fetch(`/api/books/${book.id}/archive`, {
-                method: "POST",
+(() => {
+    const {$,api,ready,notice,node,status,deny,busy}=Library
+    const form=$("bookForm"),dialog=$("bookDialog")
+    let editingId=null,books=[],copies=[]
+    function renderBooks(){
+        const search=$("staffSearch").value.trim().toLocaleLowerCase()
+        const filtered=books.filter(b=>(b.title+" "+b.author).toLocaleLowerCase().includes(search))
+        $("staffBooks").replaceChildren(...filtered.map(book=>{
+            const tr=node("tr"),title=node("td"),year=node("td",String(book.publication_year??"—")),controls=node("td"),actions=node("div",undefined,"actions")
+            title.append(node("strong",book.title),node("span",book.author,"muted"))
+            const edit=node("button","Редактировать","button button--quiet"),archive=node("button","Архивировать","button button--danger")
+            edit.type=archive.type="button";edit.addEventListener("click",()=>openBook(book))
+            archive.addEventListener("click",async()=>{
+                if(!confirm(`Архивировать книгу «${book.title}»?`))return
+                await busy(archive,async()=>{try{await api(`/api/books/${book.id}/archive`,{method:"POST"});await loadBooks();await loadCirculation();notice($("staffMessage"),"Книга архивирована.")}
+                catch(error){notice($("staffMessage"),error.message,true)}})
             })
-
-            const data = await response.json()
-
-            if (!response.ok) {
-                throw new Error(data.detail || "Ошибка архивирования")
-            }
-
-            if (editingId === book.id) {
-                bookForm.reset()
-            }
-
-            staffMessage.textContent = "Книга архивирована"
-
-            await loadStaffBooks()
-        } catch (error) {
-            staffMessage.textContent = error.message
-        }
+            actions.append(edit,archive);controls.append(actions);tr.append(title,year,controls);return tr
+        }))
+        if(!filtered.length){const tr=node("tr"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
+    }
+    function openBook(book){
+        editingId=book?.id??null;form.reset();notice($("bookMessage"))
+        $("formTitle").textContent=book?"Редактирование книги":"Добавление книги"
+        if(book){$("title").value=book.title;$("author").value=book.author;$("genre").value=book.genre_id;$("year").value=book.publication_year??""}
+        dialog.showModal()
+    }
+    $("newBook").addEventListener("click",()=>openBook())
+    $("closeBook").addEventListener("click",()=>dialog.close())
+    $("staffSearch").addEventListener("input",renderBooks)
+    form.addEventListener("submit",async e=>{
+        e.preventDefault()
+        await busy(form.querySelector("button[type=submit]"),async()=>{try{
+            await api(editingId?`/api/books/${editingId}`:"/api/books",{method:editingId?"PUT":"POST",body:{title:$("title").value,author:$("author").value,genre_id:Number($("genre").value),publication_year:$("year").value?Number($("year").value):null}})
+            dialog.close();await loadBooks();await loadCirculation();notice($("staffMessage"),editingId?"Книга изменена.":"Книга добавлена.")
+        }catch(error){notice($("bookMessage"),error.message,true)}})
     })
-
-    const actions = document.createElement("div")
-    actions.className = "book-card__actions"
-
-    actions.append(button, archiveButton)
-
-    card.append(title, author, actions)
-    staffBooks.append(card)
-}
-
-bookForm.addEventListener("submit", async (event) => {
-    event.preventDefault()
-
-    try {
-        const isEditing = editingId !== null
-
-        const url = isEditing ? `/api/books/${editingId}` : "/api/books"
-
-        const response = await fetch(url, {
-            method: isEditing ? "PUT" : "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                title: titleInput.value,
-                author: authorInput.value,
-                genre_id: Number(genreInput.value),
-                publication_year: yearInput.value
-                    ? Number(yearInput.value)
-                    : null,
-            }),
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-            throw new Error(
-                typeof data.detail === "string"
-                    ? data.detail
-                    : "Некорректные данные",
-            )
-        }
-
-        staffMessage.textContent = isEditing
-            ? "Книга успешно изменена"
-            : "Книга успешно добавлена"
-
-        bookForm.reset()
-
-        await loadStaffBooks()
-    } catch (error) {
-        staffMessage.textContent = error.message
+    async function loadBooks(){try{books=await api("/api/books");renderBooks()}catch(error){notice($("staffMessage"),error.message,true)}}
+    function selectOptions(el,rows,label,placeholder){
+        const previous=el.value
+        const base=node("option",placeholder);base.value=""
+        el.replaceChildren(base,...rows.map(row=>{const option=node("option",label(row));option.value=row.id;return option}))
+        if(rows.some(r=>String(r.id)===previous))el.value=previous
     }
-})
-
-bookForm.addEventListener("reset", () => {
-    editingId = null
-    formTitle.textContent = "Добавление книги"
-})
-
-init()
-
-async function loadGenres() {
-    try {
-        const response = await fetch("/api/books/genres")
-
-        if (!response.ok) {
-            throw new Error("Не удалось загрузить жанры")
-        }
-
-        const genres = await response.json()
-
-        for (const genre of genres) {
-            const option = document.createElement("option")
-
-            option.value = genre.id
-            option.textContent = genre.name
-
-            genreInput.append(option)
-        }
-    } catch (error) {
-        staffMessage.textContent = error.message
+    function renderCopies(){
+        const reader=Number($("issueReader").value)
+        selectOptions($("issueCopy"),copies.filter(c=>c.reserved_for===null||c.reserved_for===reader),c=>`${c.title} · ${c.inventory_number}`,"Выберите экземпляр")
     }
-}
+    $("issueReader").addEventListener("change",renderCopies)
+    async function loadCirculation(){
+        try{
+            const [options,loans]=await Promise.all([api("/api/loans/options"),api("/api/loans/active")])
+            selectOptions($("issueReader"),options.readers,r=>`${r.full_name} · №${r.id}`,"Выберите читателя")
+            copies=options.copies;renderCopies()
+            $("activeIssues").replaceChildren(...loans.map(l=>{
+                const record=node("article",undefined,"record"),text=node("div"),button=node("button","Принять возврат","button button--primary")
+                text.append(node("h3",l.title),node("p",`${l.full_name} · ${l.inventory_number} · срок ${l.due_date}`))
+                button.type="button";button.addEventListener("click",async()=>{
+                    if(!confirm(`Принять возврат «${l.title}»?`))return
+                    await busy(button,async()=>{try{await api(`/api/loans/${l.id}/return`,{method:"POST"});await loadCirculation();notice($("circulationMessage"),"Возврат оформлен.")}
+                    catch(error){notice($("circulationMessage"),error.message,true)}})
+                });record.append(text,button);return record
+            }))
+            if(!loans.length)$("activeIssues").append(node("p","Активных выдач нет.","muted"))
+        }catch(error){notice($("circulationMessage"),error.message,true)}
+    }
+    $("issueForm").addEventListener("submit",async e=>{
+        e.preventDefault()
+        await busy(e.currentTarget.querySelector("button[type=submit]"),async()=>{try{
+            await api("/api/loans",{method:"POST",body:{user_id:Number($("issueReader").value),copy_id:Number($("issueCopy").value)}})
+            await loadCirculation();notice($("circulationMessage"),"Выдача оформлена.")
+        }catch(error){notice($("circulationMessage"),error.message,true)}})
+    })
+    ;(async()=>{const user=await ready;if(!["librarian","admin"].includes(user?.role)){deny($("staffMessage"),user);return}
+        $("staffPanel").hidden=false
+        try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt)}}catch(error){notice($("staffMessage"),error.message,true)}
+        await Promise.all([loadBooks(),loadCirculation()])
+    })()
+})()

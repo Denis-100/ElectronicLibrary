@@ -16,6 +16,7 @@ const metricNames = {
 }
 
 let controller = null
+let refreshTimer = null
 
 async function loadStatistics() {
     controller?.abort()
@@ -42,6 +43,10 @@ async function loadStatistics() {
         const data = await response.json()
 
         if (!response.ok) {
+            if ([401, 403].includes(response.status)) {
+                clearInterval(refreshTimer)
+                periodForm.hidden = true
+            }
             throw new Error(
                 typeof data.detail === "string"
                     ? data.detail
@@ -127,12 +132,12 @@ function renderGenres(genres) {
     }
 
     const colors = [
-        "#263445",
-        "#4682b4",
-        "#2e8b57",
-        "#e09f3e",
-        "#8e44ad",
-        "#c0392b",
+        "#205344",
+        "#779784",
+        "#b88153",
+        "#cbb17b",
+        "#46586d",
+        "#725879",
     ]
 
     const total = genres.reduce((sum, genre) => sum + genre.count, 0)
@@ -185,13 +190,15 @@ periodForm.addEventListener("submit", (event) => {
 startDate.addEventListener("change", loadStatistics)
 endDate.addEventListener("change", loadStatistics)
 
-loadStatistics()
-
-setInterval(() => {
-    if (!document.hidden) {
-        loadStatistics()
+Library.ready.then(user => {
+    if (!["librarian", "admin"].includes(user?.role)) {
+        Library.deny(message, user)
+        return
     }
-}, 15000)
+    periodForm.hidden = false
+    loadStatistics()
+    refreshTimer = setInterval(() => { if (!document.hidden) loadStatistics() }, 15000)
+})
 
 document.getElementById("exportAnalytics").addEventListener("click", () => {
     const exportMessage = document.getElementById("exportMessage")

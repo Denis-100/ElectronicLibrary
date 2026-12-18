@@ -144,3 +144,31 @@ def test_personal_history_and_reservation_ownership():
             assert (await reader.get("/api/me/reservations")).status_code == 401
 
     asyncio.run(scenario())
+
+
+def test_staff_circulation_lookup_permissions_and_data():
+    async def scenario():
+        async with accounts() as (pool, clients, ids, genre):
+            staff, reader = clients["librarian"], clients["reader"]
+            for role in ("guest", "reader", "other"):
+                for path in ("/api/loans/options", "/api/loans/active"):
+                    response = await clients[role].get(path)
+                    assert response.status_code == (401 if role == "guest" else 403)
+            book = (await staff.post("/api/books", json={
+                "title": "Staff circulation", "author": "Author", "genre_id": genre
+            })).json()
+            copy = await add_copy(pool, book["id"], "STAFF-001")
+            assert (await reader.post(f"/api/books/{book['id']}/reserve")).status_code == 201
+            result = (await staff.get("/api/loans/options")).json()
+            assert {r["id"] for r in result["readers"]} == {ids["reader"], ids["other"]}
+            assert set(result["readers"][0]) == {"id", "full_name"}
+            assert result["copies"][0]["reserved_for"] == ids["reader"]
+            loan = await staff.post("/api/loans", json={"user_id": ids["reader"], "copy_id": copy.id})
+            assert loan.status_code == 201
+            assert (await staff.get("/api/loans/options")).json()["copies"] == []
+            active = (await clients["admin"].get("/api/loans/active")).json()
+            assert active[0]["id"] == loan.json()["id"]
+            assert active[0]["inventory_number"] == "STAFF-001"
+            assert (await staff.post(f"/api/loans/{loan.json()['id']}/return")).status_code == 200
+            assert (await staff.get("/api/loans/active")).json() == []
+    asyncio.run(scenario())

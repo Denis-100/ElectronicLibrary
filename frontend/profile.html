@@ -1,97 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Личный кабинет — Электронная библиотека</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-    <script src="/static/js/profile.js" defer></script>
-</head>
-<body class="page">
-    <header class="header">
-        <div class="header__container container">
-            <a class="header__logo" href="/">Электронная библиотека</a>
-            <nav class="navigation">
-                <a class="navigation__link" href="/">Каталог</a>
-                <a class="navigation__link navigation__link--active" href="/profile">
-                    Личный кабинет
-                </a>
-            </nav>
-        </div>
-    </header>
-
-    <main class="main container">
-        <h1>Личный кабинет</h1>
-        <p id="profileMessage" role="status"></p>
-        <p id="profileGuest" hidden>
-            Для изменения профиля необходимо
-            <a href="/">войти в аккаунт через каталог</a>.
-        </p>
-
-        <div class="profile" id="profileContent" hidden>
-            <section class="profile__section">
-                <h2>Личные данные</h2>
-                <p>Роль: <span id="profileRole"></span></p>
-                <button class="button" type="button" id="profileLogout">Выйти</button>
-                <form class="profile__form" id="profileForm">
-                    <label class="profile__field">
-                        ФИО
-                        <input class="profile__input" name="full_name"
-                            maxlength="150" required autocomplete="name">
-                    </label>
-                    <label class="profile__field">
-                        Email (логин)
-                        <input class="profile__input" name="email"
-                            type="email" required autocomplete="email">
-                    </label>
-                    <label class="profile__field">
-                        Текущий пароль для изменения email
-                        <input class="profile__input" name="current_password"
-                            type="password" autocomplete="current-password">
-                    </label>
-                    <button class="button button--primary" type="submit">
-                        Сохранить изменения
-                    </button>
-                </form>
-            </section>
-
-            <section class="profile__section">
-                <h2>Изменить пароль</h2>
-                <form class="profile__form" id="passwordForm">
-                    <label class="profile__field">
-                        Текущий пароль
-                        <input class="profile__input" name="current_password"
-                            type="password" required autocomplete="current-password">
-                    </label>
-                    <label class="profile__field">
-                        Новый пароль
-                        <input class="profile__input" name="new_password"
-                            type="password" minlength="8" maxlength="128"
-                            required autocomplete="new-password">
-                    </label>
-                    <label class="profile__field">
-                        Повторите новый пароль
-                        <input class="profile__input" name="confirm_password"
-                            type="password" minlength="8" maxlength="128"
-                            required autocomplete="new-password">
-                    </label>
-                    <button class="button button--primary" type="submit">
-                        Изменить пароль
-                    </button>
-                </form>
-            </section>
-            <section id="personalHistory" class="profile__section profile__history" hidden>
-                <h2>Мои резервы</h2>
-                <p id="historyMessage" role="status"></p>
-                <div id="myReservations" class="personal-list"></div>
-                <h2>Мои выдачи и возвраты</h2>
-                <div id="myLoans" class="personal-list"></div>
-            </section>
-        </div>
-    </main>
-
-    <footer class="footer">
-        <div class="container">Электронная библиотека — 2026</div>
-    </footer>
-</body>
-</html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Личный кабинет — Электронная библиотека</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="/static/js/shell.js" defer></script><script src="/static/js/profile.js" defer></script></head>
+<body>
+<a class="skip-link" href="#main">К содержанию</a>
+<div class="app-layout">
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Читальный зал<small>Электронная библиотека</small></span></a>
+<nav class="nav" aria-label="Основная навигация"><a href="/" class="nav-link"  ><span class="nav-icon" aria-hidden="true">▤</span>Каталог</a><a href="/profile" class="nav-link" data-member hidden aria-current=page><span class="nav-icon" aria-hidden="true">◉</span>Личный кабинет</a><a href="/staff" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▣</span>Рабочее место</a><a href="/analytics" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▥</span>Аналитика</a><a href="/logs" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">☷</span>Журнал действий</a><a href="/users" class="nav-link" data-admin hidden ><span class="nav-icon" aria-hidden="true">☷</span>Пользователи</a></nav>
+<div class="sidebar-foot">Электронная библиотека · 2026</div>
+</aside>
+<div class="workspace">
+<header class="topbar"><span class="topbar-title">Личный кабинет</span>
+<div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<p id="shellMessage" class="notice shell-message" role="status"></p>
+<main id="main" class="main">
+<div class="page-heading"><p class="eyebrow">Мой аккаунт</p><h1>Личный кабинет</h1><p>Ваши книги, резервы и настройки аккаунта.</p></div>
+<div id="profileGuest" class="empty-panel" hidden><h2>Войдите в аккаунт</h2><p>Личная история доступна после входа.</p><button class="button button--primary" data-login>Войти</button></div>
+<div id="profileContent" hidden>
+<section class="profile-banner"><span class="avatar avatar--large" id="profileAvatar"></span><div><h2 id="profileName"></h2><p id="profileRole"></p></div><a href="#settings" class="button button--quiet">Настройки</a></section>
+<p id="profileMessage" class="notice" role="status"></p>
+<div class="summary-grid"><div class="summary"><span>Активные резервы</span><strong id="activeCount">—</strong></div><div class="summary"><span>Книги на руках</span><strong id="loanCount">—</strong></div><div class="summary"><span>Возвращено</span><strong id="returnedCount">—</strong></div></div>
+<section class="panel"><div class="section-head"><div><h2>Активные резервы</h2><p class="muted">Отменить можно только действующий резерв.</p></div><a href="/" class="button button--primary">Найти книгу</a></div><p id="historyMessage" class="notice" role="status"></p><div id="activeReservations" class="records"></div></section>
+<section class="panel"><h2>Книги на руках</h2><div id="activeLoans" class="records"></div></section>
+<section class="panel"><h2>История резервов и возвратов</h2><div id="history" class="records"></div></section>
+<section id="settings"><div class="section-head"><h2>Настройки аккаунта</h2></div><div class="two-col"><section class="panel"><h3>Личные данные</h3><form id="profileForm" class="stack"><label>Имя и фамилия<input name="full_name" required maxlength="150" autocomplete="name"></label><label>Электронная почта<input name="email" type="email" required maxlength="255" autocomplete="email"></label><label>Текущий пароль для смены email<input name="current_password" type="password" autocomplete="current-password"></label><button class="button button--primary" type="submit">Сохранить</button></form></section><section class="panel"><h3>Смена пароля</h3><form id="passwordForm" class="stack"><label>Текущий пароль<input name="current_password" type="password" required autocomplete="current-password"></label><label>Новый пароль<input name="new_password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>Повторите пароль<input name="confirm_password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><button class="button button--primary" type="submit">Изменить пароль</button></form></section></div></section></div>
+</main>
+</div></div>
+<dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+<p class="muted" id="authHint">Войдите, чтобы резервировать книги и открыть личный кабинет.</p>
+<form id="authForm" class="stack"><label id="authNameField" hidden>Имя и фамилия<input name="full_name" autocomplete="name" maxlength="150"></label><label>Электронная почта<input type="email" name="email" required maxlength="255" autocomplete="email"></label><label>Пароль<input name="password" type="password" required autocomplete="current-password"></label><p id="authMessage" class="notice" role="status"></p><button id="authSubmit" class="button button--primary" type="submit">Войти</button></form>
+<button id="authToggle" class="button button--text" type="button">Создать аккаунт</button></dialog>
+</body></html>

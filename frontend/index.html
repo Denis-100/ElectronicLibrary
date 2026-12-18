@@ -1,179 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Электронная библиотека</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-    <script src="/static/js/export.js" defer></script>
-    <script src="/static/js/catalog.js" defer></script>
-    <script src="/static/js/auth.js" defer></script>
-</head>
-
-<body class="page">
-    <header class="header">
-        <div class="header__container container">
-
-            <a class="header__logo" href="/">
-                Электронная библиотека
-            </a>
-
-            <nav class="navigation">
-                <a class="navigation__link navigation__link--active" href="/">
-                    Каталог
-                </a>
-
-                <a class="navigation__link" href="/staff" data-staff-only hidden>
-                    Панель библиотекаря
-                </a>
-
-                <a class="navigation__link" href="/analytics" data-staff-only hidden>
-                    Аналитика
-                </a>
-                <a class="navigation__link" href="/logs" data-staff-only hidden>Журнал действий</a>
-            </nav>
-
-            <div class="header__account" id="account">
-
-                <form class="auth-form" id="loginForm">
-                    <input
-                        class="auth-form__input"
-                        type="email"
-                        id="email"
-                        placeholder="Email"
-                        required
-                    >
-
-                    <input
-                        class="auth-form__input"
-                        type="password"
-                        id="password"
-                        placeholder="Пароль"
-                        required
-                    >
-
-                    <button class="button" type="submit">
-                        Войти
-                    </button>
-                </form>
-
-                <button class="button" type="button" id="registerToggle">
-                    Регистрация
-                </button>
-
-                <form class="auth-form" id="registerForm" hidden>
-                    <label class="auth-form__label">
-                        Имя
-                        <input class="auth-form__input" type="text"
-                            name="full_name" maxlength="150" required autocomplete="name">
-                    </label>
-                    <label class="auth-form__label">
-                        Email
-                        <input class="auth-form__input" type="email"
-                            name="email" required autocomplete="email">
-                    </label>
-                    <label class="auth-form__label">
-                        Пароль
-                        <input class="auth-form__input" type="password"
-                            name="password" minlength="8" maxlength="128"
-                            required autocomplete="new-password">
-                    </label>
-                    <button class="button button--primary" type="submit">
-                        Создать аккаунт
-                    </button>
-                    <button class="button" type="button" id="registerCancel">
-                        Отмена
-                    </button>
-                </form>
-
-                <p class="auth-form__message" id="authMessage" role="status"></p>
-
-                <div class="account" id="userAccount" hidden>
-                    <span class="account__name" id="userName"></span>
-                    <a class="account__link" href="/profile">Личный кабинет</a>
-
-                    <button class="button" id="logoutButton">
-                        Выйти
-                    </button>
-                </div>
-
-            </div>
-
-        </div>
-    </header>
-
-    <main class="main container">
-
-        <section class="catalog">
-
-            <h1 class="catalog__title">Каталог книг</h1>
-
-            <form class="search" id="searchForm">
-
-                <input class="search__input"
-                    type="search" id="search"
-                    placeholder="Название или автор">
-
-                <select class="search__input" id="genreFilter">
-                    <option value="">Все жанры</option>
-                </select>
-
-                <input class="search__input"
-                    type="number" id="yearFilter"
-                    min="1" max="32767"
-                    placeholder="Год издания">
-
-                <select class="search__input" id="availabilityFilter">
-                    <option value="">Все книги</option>
-                    <option value="true">Доступные</option>
-                    <option value="false">Недоступные</option>
-                </select>
-
-                <select class="search__input" id="sortBy">
-                    <option value="title">По названию</option>
-                    <option value="author">По автору</option>
-                    <option value="year">По году</option>
-                </select>
-
-                <select class="search__input" id="sortOrder">
-                    <option value="asc">По возрастанию</option>
-                    <option value="desc">По убыванию</option>
-                </select>
-
-                <button class="button" type="button" id="resetFilters">
-                    Сбросить
-                </button>
-
-            </form>
-
-            <div class="export-actions">
-
-                <button class="button" id="exportAll">
-                    Скачать весь каталог
-                </button>
-
-                <button class="button" id="exportFiltered">
-                    Скачать результаты поиска
-                </button>
-
-            </div>
-
-<p id="exportMessage" role="status"></p>
-
-            <p class="catalog__message" id="message" role="status"></p>
-
-            <div class="catalog__books" id="books"></div>
-
-        </section>
-
-    </main>
-
-    <footer class="footer">
-        <div class="footer__container container">
-            <p class="footer__text">
-                Электронная библиотека — 2026
-            </p>
-        </div>
-    </footer>
-</body>
-</html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог — Электронная библиотека</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="/static/js/shell.js" defer></script><script src="/static/js/export.js" defer></script><script src="/static/js/catalog.js" defer></script></head>
+<body>
+<a class="skip-link" href="#main">К содержанию</a>
+<div class="app-layout">
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Читальный зал<small>Электронная библиотека</small></span></a>
+<nav class="nav" aria-label="Основная навигация"><a href="/" class="nav-link"  aria-current=page><span class="nav-icon" aria-hidden="true">▤</span>Каталог</a><a href="/profile" class="nav-link" data-member hidden ><span class="nav-icon" aria-hidden="true">◉</span>Личный кабинет</a><a href="/staff" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▣</span>Рабочее место</a><a href="/analytics" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▥</span>Аналитика</a><a href="/logs" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">☷</span>Журнал действий</a><a href="/users" class="nav-link" data-admin hidden ><span class="nav-icon" aria-hidden="true">☷</span>Пользователи</a></nav>
+<div class="sidebar-foot">Электронная библиотека · 2026</div>
+</aside>
+<div class="workspace">
+<header class="topbar"><span class="topbar-title">Каталог</span>
+<div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<p id="shellMessage" class="notice shell-message" role="status"></p>
+<main id="main" class="main">
+<section class="catalog-intro"><div><p class="eyebrow">Библиотечный фонд</p><h1>Найдите следующую<br class="desktop-break"> книгу.</h1><p>Ищите по названию или автору, проверяйте наличие и резервируйте книги.</p></div><div class="intro-books" aria-hidden="true"><span>А</span><span>Я</span><span>Б</span></div></section>
+<form class="filter-panel" id="searchForm"><label class="search-wide">Поиск<input id="search" type="search" placeholder="Название или автор"></label><label>Жанр<select id="genreFilter"><option value="">Все жанры</option></select></label><label>Год<input id="yearFilter" type="number" min="1" max="32767" placeholder="Любой"></label><label>Наличие<select id="availabilityFilter"><option value="">Все книги</option><option value="true">В наличии</option><option value="false">Нет в наличии</option></select></label><label>Сортировка<select id="sortBy"><option value="title">Название</option><option value="author">Автор</option><option value="year">Год издания</option></select></label><label>Порядок<select id="sortOrder"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label><button id="resetFilters" type="button" class="button button--quiet">Сбросить</button></form>
+<div class="section-head"><div><h2>Книги</h2><p id="message" class="muted" role="status">Загрузка каталога…</p></div><div class="actions"><button id="exportAll" class="button button--quiet">Весь каталог CSV</button><button id="exportFiltered" class="button button--quiet">Результаты CSV</button></div></div><p id="exportMessage" class="notice" role="status"></p><div id="books" class="book-grid"></div>
+</main>
+</div></div>
+<dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+<p class="muted" id="authHint">Войдите, чтобы резервировать книги и открыть личный кабинет.</p>
+<form id="authForm" class="stack"><label id="authNameField" hidden>Имя и фамилия<input name="full_name" autocomplete="name" maxlength="150"></label><label>Электронная почта<input type="email" name="email" required maxlength="255" autocomplete="email"></label><label>Пароль<input name="password" type="password" required autocomplete="current-password"></label><p id="authMessage" class="notice" role="status"></p><button id="authSubmit" class="button button--primary" type="submit">Войти</button></form>
+<button id="authToggle" class="button button--text" type="button">Создать аккаунт</button></dialog>
+</body></html>

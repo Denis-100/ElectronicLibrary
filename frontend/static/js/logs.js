@@ -31,25 +31,13 @@ let filterTimer
 let logsController
 
 async function init() {
-    try {
-        const response = await fetch("/api/auth/me")
-
-        if (!response.ok) {
-            throw new Error("Необходимо войти в аккаунт")
-        }
-
-        const user = await response.json()
-
-        if (!["librarian", "admin"].includes(user.role)) {
-            throw new Error("Недостаточно прав")
-        }
-
-        logsPanel.hidden = false
-
-        await loadLogs()
-    } catch (error) {
-        logsMessage.textContent = error.message
+    const user = await Library.ready
+    if (!["librarian", "admin"].includes(user?.role)) {
+        Library.deny(logsMessage, user)
+        return
     }
+    logsPanel.hidden = false
+    await loadLogs()
 }
 
 function getFilters() {

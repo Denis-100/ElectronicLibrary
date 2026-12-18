@@ -1,178 +1,74 @@
-const profileContent = document.getElementById("profileContent")
-const profileGuest = document.getElementById("profileGuest")
-const profileMessage = document.getElementById("profileMessage")
-const profileForm = document.getElementById("profileForm")
-const passwordForm = document.getElementById("passwordForm")
-
-function errorText(data, fallback) {
-    return typeof data.detail === "string" ? data.detail : fallback
-}
-
-async function loadProfile() {
-    try {
-        const response = await fetch("/api/auth/me")
-        if (!response.ok) {
-            profileGuest.hidden = false
-            profileContent.hidden = true
-            return
-        }
-
-        const user = await response.json()
-        profileForm.elements.namedItem("full_name").value = user.full_name
-        profileForm.elements.namedItem("email").value = user.email
-        document.getElementById("profileRole").textContent = ({
-            reader: "Читатель",
-            librarian: "Библиотекарь",
-            admin: "Администратор",
-        })[user.role] || user.role
-        profileContent.hidden = false
-        profileGuest.hidden = true
-        await loadHistory(user.role)
-    } catch {
-        profileMessage.textContent = "Не удалось загрузить профиль"
+(() => {
+    const {$,api,ready,notice,node,status,initials,roleNames,busy} = Library
+    let user
+    const time = value => new Date(value).toLocaleString("ru-RU",{timeZone:"Europe/Moscow",dateStyle:"medium",timeStyle:"short"})
+    const labels = {active:"Действует",completed:"Выдано",cancelled:"Отменён",expired:"Истёк"}
+    function record(item, detail, badge, action) {
+        const el=node("article",undefined,"record"), text=node("div")
+        text.append(node("h3",item.title),node("p",item.author),node("p",detail))
+        const actions=node("div",undefined,"actions");actions.append(badge)
+        if(action)actions.append(action)
+        el.append(text,actions);return el
     }
-}
-
-profileForm.addEventListener("submit", async (event) => {
-    event.preventDefault()
-    profileMessage.textContent = ""
-    const form = new FormData(profileForm)
-
-    try {
-        const response = await fetch("/api/auth/me", {
-            method: "PUT",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                full_name: form.get("full_name"),
-                email: form.get("email"),
-                current_password: form.get("current_password") || null,
-            }),
-        })
-        const data = await response.json()
-        if (!response.ok) {
-            throw new Error(errorText(data, "Не удалось сохранить профиль"))
-        }
-
-        profileForm.elements.namedItem("current_password").value = ""
-        profileMessage.textContent = "Профиль обновлён"
-        await loadProfile()
-    } catch (error) {
-        profileMessage.textContent = error.message
-    }
-})
-
-passwordForm.addEventListener("submit", async (event) => {
-    event.preventDefault()
-    profileMessage.textContent = ""
-
-    const form = new FormData(passwordForm)
-    const newPassword = form.get("new_password")
-    if (newPassword !== form.get("confirm_password")) {
-        profileMessage.textContent = "Новые пароли не совпадают"
-        return
-    }
-
-    try {
-        const response = await fetch("/api/auth/change-password", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                current_password: form.get("current_password"),
-                new_password: newPassword,
-            }),
-        })
-        const data = await response.json()
-        if (!response.ok) {
-            throw new Error(errorText(data, "Не удалось изменить пароль"))
-        }
-
-        passwordForm.reset()
-        profileForm.reset()
-        profileContent.hidden = true
-        profileGuest.hidden = false
-        profileMessage.textContent = data.message
-    } catch (error) {
-        profileMessage.textContent = error.message
-    }
-})
-
-const historySection = document.getElementById("personalHistory")
-const historyMessage = document.getElementById("historyMessage")
-const reservationList = document.getElementById("myReservations")
-const loanList = document.getElementById("myLoans")
-
-function historyCard(record, details) {
-    const card = document.createElement("article")
-    const title = document.createElement("h3")
-    title.textContent = record.title
-    const author = document.createElement("p")
-    author.textContent = record.author
-    const text = document.createElement("p")
-    text.textContent = details
-    card.append(title, author, text)
-    return card
-}
-
-function formatTime(value) {
-    return new Date(value).toLocaleString("ru-RU", {timeZone: "Europe/Moscow"})
-}
-
-async function loadHistory(role) {
-    historySection.hidden = false
-    historyMessage.textContent = ""
-    reservationList.replaceChildren()
-    loanList.replaceChildren()
-    try {
-        const responses = await Promise.all([
-            fetch("/api/me/reservations"), fetch("/api/me/loans")
-        ])
-        if (responses.some(response => !response.ok)) {
-            throw new Error("Не удалось загрузить личную историю. Проверьте авторизацию.")
-        }
-        const [reservations, loans] = await Promise.all(responses.map(r => r.json()))
-        const labels = {active: "Активен", cancelled: "Отменён", expired: "Истёк", completed: "Выдано"}
-        for (const record of reservations) {
-            const card = historyCard(record, `${labels[record.status]} · Срок: ${formatTime(record.expires_at)}`)
-            if (role === "reader" && record.status === "active") {
-                const button = document.createElement("button")
-                button.className = "button"
-                button.textContent = "Отменить резерв"
-                button.addEventListener("click", async () => {
-                    if (!window.confirm("Отменить резерв книги?")) return
-                    button.disabled = true
-                    try {
-                        const response = await fetch(`/api/me/reservations/${record.id}/cancel`, {method: "POST"})
-                        const data = await response.json()
-                        if (!response.ok) throw new Error(errorText(data, "Не удалось отменить резерв"))
-                        await loadHistory(role)
-                    } catch (error) {
-                        historyMessage.textContent = error.message
-                        button.disabled = false
-                    }
-                })
-                card.append(button)
+    function empty(el,text){el.append(node("p",text,"muted"))}
+    async function loadHistory() {
+        const containers=["activeReservations","activeLoans","history"].map($)
+        notice($("historyMessage"),"Загрузка истории…")
+        try{
+            const [reservations,loans]=await Promise.all([api("/api/me/reservations"),api("/api/me/loans")])
+            containers.forEach(el=>el.replaceChildren())
+            const active=reservations.filter(r=>r.status==="active"), issued=loans.filter(l=>!l.returned_at)
+            $("activeCount").textContent=active.length;$("loanCount").textContent=issued.length;$("returnedCount").textContent=loans.length-issued.length
+            for(const r of reservations){
+                let button
+                if(r.status==="active"&&user.role==="reader"){
+                    button=node("button","Отменить резерв","button button--danger")
+                    button.type="button"
+                    button.addEventListener("click",async()=>{
+                        if(!confirm(`Отменить резерв книги «${r.title}»?`))return
+                        await busy(button,async()=>{
+                            try{await api(`/api/me/reservations/${r.id}/cancel`,{method:"POST"});await loadHistory();notice($("historyMessage"),"Резерв отменён. Книга снова доступна.")}
+                            catch(error){await loadHistory();notice($("historyMessage"),error.message,true)}
+                        })
+                    })
+                }
+                const target=r.status==="active"?$("activeReservations"):$("history")
+                target.append(record(r,`Резерв №${r.id} · до ${time(r.expires_at)}`,status(labels[r.status]||r.status,r.status==="active"?"good":""),button))
             }
-            reservationList.append(card)
-        }
-        if (!reservations.length) reservationList.textContent = "Резервов пока нет"
-        for (const record of loans) {
-            const status = record.returned_at ? `Возвращена: ${formatTime(record.returned_at)}` : "На руках"
-            loanList.append(historyCard(record, `${status} · Срок: ${record.due_date} · Просрочка: ${record.overdue_days} дн.`))
-        }
-        if (!loans.length) loanList.textContent = "Выдач пока нет"
-    } catch (error) {
-        historyMessage.textContent = error.message
+            for(const l of loans){
+                const target=l.returned_at?$("history"):$("activeLoans")
+                target.append(record(l,`Выдача №${l.id} · срок возврата ${l.due_date}${l.returned_at?" · возвращена "+time(l.returned_at):""}`,status(l.returned_at?"Возвращена":l.overdue_days?`Просрочка: ${l.overdue_days} дн.`:"На руках",!l.returned_at&&l.overdue_days?"bad":l.returned_at?"":"good")))
+            }
+            if(!active.length)empty($("activeReservations"),"Активных резервов нет. Зарезервируйте доступную книгу в каталоге.")
+            if(!issued.length)empty($("activeLoans"),"Сейчас у вас нет книг на руках.")
+            if(!reservations.some(r=>r.status!=="active")&&!loans.some(l=>l.returned_at))empty($("history"),"История пока пуста.")
+            notice($("historyMessage"))
+        }catch(error){containers.forEach(el=>el.replaceChildren());notice($("historyMessage"),error.message,true)}
     }
-}
-
-document.getElementById("profileLogout").addEventListener("click", async () => {
-    try {
-        const response = await fetch("/api/auth/logout", {method: "POST"})
-        if (!response.ok) throw new Error("Не удалось выйти из аккаунта")
-        window.location.assign("/")
-    } catch (error) {
-        profileMessage.textContent = error.message
+    function setUser(data) {
+        user=data
+        $("profileName").textContent=data.full_name
+        $("profileRole").textContent=roleNames[data.role]
+        $("profileAvatar").textContent=initials(data.full_name)
+        $("accountName").textContent=data.full_name
+        $("accountAvatar").textContent=initials(data.full_name)
+        const form=$("profileForm");form.elements.full_name.value=data.full_name;form.elements.email.value=data.email;form.elements.current_password.value=""
     }
-})
-
-loadProfile()
+    $("profileForm").addEventListener("submit",async e=>{
+        e.preventDefault();const form=e.currentTarget,button=form.querySelector("button[type=submit]")
+        await busy(button,async()=>{try{const data=Object.fromEntries(new FormData(form));data.current_password=data.current_password||null;setUser(await api("/api/auth/me",{method:"PUT",body:data}));notice($("profileMessage"),"Изменения сохранены.")}
+        catch(error){notice($("profileMessage"),error.message,true)}})
+    })
+    $("passwordForm").addEventListener("submit",async e=>{
+        e.preventDefault();const form=e.currentTarget, data=Object.fromEntries(new FormData(form))
+        if(data.new_password!==data.confirm_password){notice($("profileMessage"),"Пароли не совпадают.",true);return}
+        await busy(form.querySelector("button[type=submit]"),async()=>{try{
+            await api("/api/auth/change-password",{method:"POST",body:{current_password:data.current_password,new_password:data.new_password}})
+            form.reset();$("profileContent").hidden=true;$("profileGuest").hidden=false
+            $("accountStatus").hidden=true;$("signOut").hidden=true;$("signIn").hidden=false
+            document.querySelectorAll("[data-member],[data-staff],[data-admin]").forEach(el=>el.hidden=true)
+            notice($("shellMessage"),"Пароль изменён. Войдите с новым паролем.")
+        }catch(error){notice($("profileMessage"),error.message,true)}})
+    })
+    ;(async()=>{user=await ready;if(!user){$("profileGuest").hidden=false;return}setUser(user);$("profileContent").hidden=false;await loadHistory()})()
+})()

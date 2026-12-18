@@ -1,44 +1,31 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Журнал действий</title>
-
-    <link rel="stylesheet" href="/static/css/style.css">
-    <script src="/static/js/logs.js" defer></script>
-</head>
-<body class="page">
-
-    <header class="header">
-        <div class="header__container container">
-            <a class="header__logo" href="/">
-                Электронная библиотека
-            </a>
-
-            <nav class="navigation">
-                <a class="navigation__link" href="/">Каталог</a>
-                <a class="navigation__link" href="/staff">Панель библиотекаря</a>
-                <a class="navigation__link" href="/analytics">Аналитика</a>
-                <a class="navigation__link navigation__link--active" href="/logs">
-                    Журнал действий
-                </a>
-            </nav>
-        </div>
-    </header>
-
-    <main class="main container">
-
-        <h1>Журнал действий</h1>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Журнал действий — Электронная библиотека</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="/static/js/shell.js" defer></script><script src="/static/js/logs.js" defer></script></head>
+<body>
+<a class="skip-link" href="#main">К содержанию</a>
+<div class="app-layout">
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Читальный зал<small>Электронная библиотека</small></span></a>
+<nav class="nav" aria-label="Основная навигация"><a href="/" class="nav-link"  ><span class="nav-icon" aria-hidden="true">▤</span>Каталог</a><a href="/profile" class="nav-link" data-member hidden ><span class="nav-icon" aria-hidden="true">◉</span>Личный кабинет</a><a href="/staff" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▣</span>Рабочее место</a><a href="/analytics" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▥</span>Аналитика</a><a href="/logs" class="nav-link" data-staff hidden aria-current=page><span class="nav-icon" aria-hidden="true">☷</span>Журнал действий</a><a href="/users" class="nav-link" data-admin hidden ><span class="nav-icon" aria-hidden="true">☷</span>Пользователи</a></nav>
+<div class="sidebar-foot">Электронная библиотека · 2026</div>
+</aside>
+<div class="workspace">
+<header class="topbar"><span class="topbar-title">Журнал действий</span>
+<div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти <span aria-hidden="true">↗</span></button></div></header>
+<p id="shellMessage" class="notice shell-message" role="status"></p>
+<main id="main" class="main"><div class="page-heading"><p class="eyebrow">Работа с фондом</p><h1>Журнал действий</h1><p>История операций, изменений и ошибок.</p></div>
 
         <p id="logsMessage" role="status"></p>
 
         <section id="logsPanel" hidden>
 
-            <form class="search" id="logsFilters">
+            <form class="filter-panel" id="logsFilters">
 
-                <select class="search__input" id="actionFilter">
+                <label>Действие<select class="search__input" id="actionFilter">
                     <option value="">Все действия</option>
                     <option value="login">Вход</option>
                     <option value="logout">Выход</option>
@@ -53,17 +40,17 @@
                     <option value="issue_book">Выдача книги</option>
                     <option value="return_book">Возврат книги</option>
                     <option value="cancel_reservation">Отмена резервирования</option>
-                </select>
+                </select></label>
 
-                <select class="search__input" id="resultFilter">
+                <label>Результат<select class="search__input" id="resultFilter">
                     <option value="">Все результаты</option>
                     <option value="success">Успешно</option>
                     <option value="failure">Ошибка</option>
-                </select>
+                </select></label>
 
-                <input class="search__input" id="userFilter"
+                <label>Пользователь<input class="search__input" id="userFilter"
                     type="number" min="1"
-                    placeholder="ID пользователя">
+                    placeholder="ID пользователя"></label>
 
                 <label>
                     С
@@ -99,15 +86,10 @@
                 </table>
             </div>
 
-        </section>
-
-    </main>
-
-    <footer class="footer">
-        <div class="container">
-            Электронная библиотека — 2026
-        </div>
-    </footer>
-
-</body>
-</html>
+        </section></main>
+</div></div>
+<dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+<p class="muted" id="authHint">Войдите, чтобы резервировать книги и открыть личный кабинет.</p>
+<form id="authForm" class="stack"><label id="authNameField" hidden>Имя и фамилия<input name="full_name" autocomplete="name" maxlength="150"></label><label>Электронная почта<input type="email" name="email" required maxlength="255" autocomplete="email"></label><label>Пароль<input name="password" type="password" required autocomplete="current-password"></label><p id="authMessage" class="notice" role="status"></p><button id="authSubmit" class="button button--primary" type="submit">Войти</button></form>
+<button id="authToggle" class="button button--text" type="button">Создать аккаунт</button></dialog>
+</body></html>

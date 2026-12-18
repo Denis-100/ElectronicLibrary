@@ -1,232 +1,87 @@
-const booksContainer = document.getElementById("books")
-const searchForm = document.getElementById("searchForm")
-const searchInput = document.getElementById("search")
-const message = document.getElementById("message")
-const genreFilter = document.getElementById("genreFilter")
-const yearFilter = document.getElementById("yearFilter")
-const availabilityFilter = document.getElementById("availabilityFilter")
-const sortBy = document.getElementById("sortBy")
-const sortOrder = document.getElementById("sortOrder")
-const resetFilters = document.getElementById("resetFilters")
-let searchTimeout = null
-let searchController = null
-let catalogRole = null
-
-function setCatalogRole(role) {
-    catalogRole = role
-    document.querySelectorAll("[data-reader-only]").forEach(element => {
-        element.hidden = role !== "reader"
-    })
-}
-
-async function loadGenres() {
-    try {
-        const response = await fetch("/api/books/genres")
-
-        if (!response.ok) {
-            throw new Error("Не удалось загрузить жанры")
+(() => {
+    const {$,api,ready,notice,node,status,openLogin,busy} = Library
+    const form = $("searchForm"), list = $("books")
+    let genres = new Map(), user, timer, controller
+    const palettes = [["#31594b","#dce8dc"],["#8b583e","#f0e2d4"],["#46586d","#e3e7ed"],["#725879","#ebe1ed"],["#836138","#efe6cf"],["#506c68","#dce9e5"]]
+    function filters() {
+        const p = new URLSearchParams()
+        for (const [id,key] of Object.entries({search:"query",genreFilter:"genre_id",yearFilter:"publication_year",availabilityFilter:"available",sortBy:"sort_by",sortOrder:"sort_order"})) {
+            const value = $(id).value
+            if(value) p.set(key,value)
         }
-
-        const genres = await response.json()
-
-        for (const genre of genres) {
-            const option = document.createElement("option")
-
-            option.value = genre.id
-            option.textContent = genre.name
-
-            genreFilter.append(option)
+        return p
+    }
+    function card(book,signal) {
+        const el = node("article",undefined,"book-card")
+        const art = node("div",undefined,"book-art")
+        const colors = palettes[book.genre_id % palettes.length]
+        art.style.setProperty("--cover",colors[0]); art.style.setProperty("--cover-bg",colors[1])
+        art.setAttribute("aria-hidden","true")
+        const cover = node("div",undefined,"book-cover")
+        cover.append(node("span",book.author),node("span",book.title))
+        art.append(cover)
+        const body = node("div",undefined,"book-body")
+        body.append(node("h3",book.title,"book-title"),node("p",book.author,"book-author"),node("p",[genres.get(book.genre_id),book.publication_year].filter(Boolean).join(" · "),"book-meta"))
+        const actions = node("div",undefined,"book-actions")
+        let availability = status("Проверяем наличие")
+        actions.append(availability)
+        const button = node("button",user ? "Зарезервировать" : "Войти для резерва","button button--primary")
+        button.type = "button";button.disabled = true
+        if (!user || user.role === "reader") actions.append(button)
+        async function refresh() {
+            try {
+                const data = await api(`/api/books/${book.id}/availability`,{signal})
+                if(signal.aborted) return
+                const next = status(data.available_count ? `В наличии: ${data.available_count}` : "Нет в наличии",data.available_count ? "good" : "")
+                availability.replaceWith(next);availability = next
+                button.disabled = !data.available_count
+            } catch(error) {
+                if(signal.aborted) return
+                const next = status("Наличие неизвестно","warn")
+                availability.replaceWith(next);availability=next
+            }
         }
-    } catch (error) {
-        genreFilter.options[0].textContent = error.message
-    }
-}
-
-async function loadBooks() {
-    clearTimeout(searchTimeout)
-    searchController?.abort()
-
-    if (!yearFilter.validity.valid) {
-        message.textContent = "Укажите корректный год издания"
-        booksContainer.replaceChildren()
-        return
-    }
-
-    const controller = new AbortController()
-    searchController = controller
-
-    try {
-        message.textContent = "Загрузка..."
-        booksContainer.replaceChildren()
-
-        const params = getSearchParams()
-
-        const response = await fetch(`/api/books?${params}`, {
-            signal: controller.signal,
+        button.addEventListener("click", async () => {
+            if(!user) {openLogin();return}
+            await busy(button,async () => {
+                try {
+                    await api(`/api/books/${book.id}/reserve`,{method:"POST"})
+                    notice($("message"),`Книга «${book.title}» зарезервирована на 48 часов.`)
+                    const link=node("a","Открыть мои резервы","button button--text");link.href="/profile"
+                    $("message").append(" ",link)
+                } catch(error){notice($("message"),error.message,true)}
+            })
+            // busy() restores enabled state; availability is authoritative.
+            await refresh()
         })
-
-        if (!response.ok) {
-            throw new Error("Не удалось загрузить книги")
-        }
-
-        const books = await response.json()
-
-        if (controller.signal.aborted) {
-            return
-        }
-
-        if (books.length === 0) {
-            message.textContent = "Найдено книг: 0. Книги не найдены"
-            return
-        }
-
-        message.textContent = `Найдено книг: ${books.length}`
-
-        for (const book of books) {
-            renderBook(book)
-        }
-    } catch (error) {
-        if (controller.signal.aborted) {
-            return
-        }
-
-        message.textContent = error.message
+        el.append(art,body,actions)
+        refresh()
+        return el
     }
-}
-
-function renderBook(book) {
-    const card = document.createElement("article")
-    card.className = "book-card"
-
-    const title = document.createElement("h2")
-    title.className = "book-card__title"
-    title.textContent = book.title
-
-    const author = document.createElement("p")
-    author.className = "book-card__author"
-    author.textContent = book.author
-
-    const year = document.createElement("p")
-    year.className = "book-card__year"
-    year.textContent = book.publication_year ?? "Год не указан"
-
-    const availability = document.createElement("p")
-    availability.className = "book-card__availability"
-
-    const reserveButton = document.createElement("button")
-    reserveButton.className = "button button--primary"
-    reserveButton.textContent = "Зарезервировать"
-    reserveButton.dataset.readerOnly = ""
-    reserveButton.hidden = catalogRole !== "reader"
-
-    reserveButton.addEventListener("click", () => {
-        reserveBook(book.id, availability)
-    })
-
-    loadAvailability(book.id, availability)
-
-    card.append(title, author, year, availability, reserveButton)
-    booksContainer.append(card)
-}
-
-async function loadAvailability(bookId, element) {
-    try {
-        const response = await fetch(`/api/books/${bookId}/availability`)
-
-        if (!response.ok) {
-            throw new Error("Ошибка загрузки")
-        }
-
-        const data = await response.json()
-
-        element.textContent = `Свободных экземпляров: ${data.available_count}`
-    } catch (error) {
-        element.textContent = "Доступность неизвестна"
+    async function load() {
+        clearTimeout(timer);controller?.abort()
+        if(!form.checkValidity()){notice($("message"),"Проверьте год издания.",true);return}
+        controller = new AbortController()
+        const signal = controller.signal
+        notice($("message"),"Загрузка каталога…")
+        try{
+            const books = await api("/api/books?"+filters(),{signal})
+            if(signal.aborted)return
+            list.replaceChildren(...books.map(b=>card(b,signal)))
+            notice($("message"),`Найдено книг: ${books.length}`)
+            if(!books.length) list.append(node("p","Ничего не найдено. Попробуйте изменить фильтры.","empty-panel"))
+        }catch(error){if(!signal.aborted){list.replaceChildren();notice($("message"),error.message,true)}}
     }
-}
-
-async function reserveBook(bookId, availability) {
-    try {
-        const response = await fetch(`/api/books/${bookId}/reserve`, {
-            method: "POST",
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-            throw new Error(data.detail)
-        }
-
-        message.textContent = "Книга успешно зарезервирована"
-
-        await loadAvailability(bookId, availability)
-    } catch (error) {
-        message.textContent = error.message
-    }
-}
-
-function getSearchParams() {
-    const params = new URLSearchParams()
-
-    params.set("query", searchInput.value)
-    params.set("sort_by", sortBy.value)
-    params.set("sort_order", sortOrder.value)
-
-    if (genreFilter.value) {
-        params.set("genre_id", genreFilter.value)
-    }
-
-    if (yearFilter.value) {
-        params.set("publication_year", yearFilter.value)
-    }
-
-    if (availabilityFilter.value) {
-        params.set("available", availabilityFilter.value)
-    }
-
-    return params
-}
-
-function scheduleSearch() {
-    clearTimeout(searchTimeout)
-    searchController?.abort()
-
-    searchTimeout = setTimeout(loadBooks, 300)
-}
-
-searchInput.addEventListener("input", scheduleSearch)
-yearFilter.addEventListener("input", scheduleSearch)
-
-genreFilter.addEventListener("change", loadBooks)
-availabilityFilter.addEventListener("change", loadBooks)
-sortBy.addEventListener("change", loadBooks)
-sortOrder.addEventListener("change", loadBooks)
-
-searchForm.addEventListener("submit", (event) => {
-    event.preventDefault()
-    loadBooks()
-})
-
-resetFilters.addEventListener("click", () => {
-    searchForm.reset()
-    loadBooks()
-})
-
-loadGenres()
-loadBooks()
-
-const exportMessage = document.getElementById("exportMessage")
-
-document.getElementById("exportAll").addEventListener("click", () => {
-    downloadCsv("/api/books/export", exportMessage)
-})
-
-document.getElementById("exportFiltered").addEventListener("click", () => {
-    if (!searchForm.reportValidity()) {
-        return
-    }
-
-    const params = getSearchParams()
-
-    downloadCsv(`/api/books/export?${params}`, exportMessage)
-})
+    function schedule(){clearTimeout(timer);controller?.abort();timer=setTimeout(load,300)}
+    form.addEventListener("submit",e=>{e.preventDefault();load()})
+    $("search").addEventListener("input",schedule);$("yearFilter").addEventListener("input",schedule)
+    for(const id of ["genreFilter","availabilityFilter","sortBy","sortOrder"]) $(id).addEventListener("change",load)
+    $("resetFilters").addEventListener("click",()=>{form.reset();load()})
+    $("exportAll").addEventListener("click",()=>downloadCsv("/api/books/export",$("exportMessage")))
+    $("exportFiltered").addEventListener("click",()=>{if(form.reportValidity())downloadCsv("/api/books/export?"+filters(),$("exportMessage"))})
+    ;(async()=>{user=await ready;try{
+        const result=await api("/api/books/genres")
+        genres=new Map(result.map(g=>[g.id,g.name]))
+        for(const g of result){const opt=node("option",g.name);opt.value=g.id;$("genreFilter").append(opt)}
+    }catch(error){notice($("message"),error.message,true)}await load()})()
+})()
