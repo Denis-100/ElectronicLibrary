@@ -160,7 +160,7 @@ async def demo_reservations(pool, book_id: int):
                 RETURNING id
                 """,
                 f"Читатель {i + 1}",
-                f"demo-{book_id}-{i}@example.com",
+                f"reader{i + 1}@example.com",
                 password_hash,
                 i != 2
             )
@@ -245,7 +245,7 @@ async def demo_loans(pool, book_id: int, user_ids: list[int]):
             RETURNING id
             """,
             "Библиотекарь",
-            f"staff-{book_id}@example.com",
+            "librarian@example.com",
             password_hash
         )
 
