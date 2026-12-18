@@ -84,7 +84,7 @@ async def authenticate_user(
 
     email = validate_email(email)
 
-    if not 9 <= len(password) <= 128:
+    if not 8 <= len(password) <= 128:
         raise ValueError("Неверный email или пароль")
 
     async with pool.acquire() as conn:
@@ -167,45 +167,101 @@ async def list_users(
     return [User(**dict(row)) for row in rows]
 
 async def update_user(
-        pool: asyncpg.Pool,
-        user_id: int,
-        full_name: str,
-        email: str
+    pool: asyncpg.Pool,
+    user_id: int,
+    full_name: str,
+    email: str
 ) -> User:
-
+    """Изменить только собственные поля пользователя; права проверяет маршрут."""
     full_name = validate_full_name(full_name)
     email = validate_email(email)
 
     if user_id <= 0:
         raise ValueError("Некорректный ID пользователя")
 
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
+        old_row = await conn.fetchrow(
+            "SELECT * FROM users WHERE id = $1 FOR UPDATE", user_id
+        )
+        if old_row is None or not old_row["is_active"]:
+            raise ValueError("Пользователь не найден или заблокирован")
+
         try:
             row = await conn.fetchrow(
                 """
                 UPDATE users
-                SET full_name = $2,
-                    email = $3
-                WHERE id = $1 AND is_active = TRUE
+                SET full_name = $2, email = $3
+                WHERE id = $1
                 RETURNING *
                 """,
-                user_id,
-                full_name,
-                email
+                user_id, full_name, email
             )
-
-        except asyncpg.UniqueViolationError:
+        except asyncpg.UniqueViolationError as exc:
             raise ValueError(
                 "Пользователь с таким email уже существует"
-            )
+            ) from exc
 
-    if row is None:
-        raise ValueError(
-            "Пользователь не найден или заблокирован"
+        user = User(**dict(row))
+        await record_action(
+            conn,
+            action="update_profile",
+            entity_type="user",
+            entity_id=user.id,
+            user_id=user.id,
+            old_values={
+                "full_name": old_row["full_name"],
+                "email": old_row["email"]
+            },
+            new_values={
+                "full_name": user.full_name,
+                "email": user.email
+            }
+        )
+        return user
+
+
+async def change_password(
+    pool: asyncpg.Pool,
+    user_id: int,
+    current_password: str,
+    new_password: str
+) -> None:
+    """Обновить пароль атомарно, не записывая пароли в журнал."""
+    if user_id <= 0:
+        raise ValueError("Некорректный ID пользователя")
+
+    if not 8 <= len(new_password) <= 128:
+        raise ValueError("Новый пароль должен содержать от 8 до 128 символов")
+
+    async with pool.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow(
+            "SELECT * FROM users WHERE id = $1 FOR UPDATE", user_id
         )
 
-    return User(**dict(row))
+        if row is None or not row["is_active"]:
+            raise ValueError("Пользователь не найден или заблокирован")
 
+        valid_password = await asyncio.to_thread(
+            hasher.verify, current_password, row["password_hash"]
+        )
+        if not valid_password:
+            raise ValueError("Неверный текущий пароль")
+
+        if current_password == new_password:
+            raise ValueError("Новый пароль должен отличаться от текущего")
+
+        password_hash = await asyncio.to_thread(hasher.hash, new_password)
+        await conn.execute(
+            "UPDATE users SET password_hash = $2 WHERE id = $1",
+            user_id, password_hash
+        )
+        await record_action(
+            conn,
+            action="change_password",
+            entity_type="user",
+            entity_id=user_id,
+            user_id=user_id
+        )
 
 async def _change_user_access(
     pool: asyncpg.Pool,
