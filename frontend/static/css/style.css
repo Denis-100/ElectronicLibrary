@@ -299,3 +299,74 @@ select.book-form__input {
     overflow-wrap: anywhere;
     font-size: 12px;
 }
+
+/* КТ11 — регистрация и личный кабинет */
+.header__account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.auth-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.auth-form__label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+}
+.auth-form__message {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 14px;
+}
+.account {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.account__link {
+    color: white;
+}
+.profile {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 20px;
+}
+.profile__section {
+    background: white;
+    padding: 22px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+}
+.profile__section h2 {
+    margin-top: 0;
+}
+.profile__form {
+    display: grid;
+    gap: 14px;
+}
+.profile__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.profile__input {
+    padding: 10px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    font: inherit;
+    width: 100%;
+}
+.profile__form .button {
+    justify-self: start;
+}
+
+.page [hidden] {
+    display: none !important;
+}

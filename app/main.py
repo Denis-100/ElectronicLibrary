@@ -10,6 +10,7 @@ from app.routes.catalog import router as catalog_router
 from app.routes.auth import router as auth_router
 from app.routes.analytics import router as analytics_router
 from app.routes.action_logs import router as logs_router
+from app.routes.users import router as users_router
 
 from fastapi import FastAPI, Request
 from pathlib import Path
@@ -52,6 +53,7 @@ app.include_router(catalog_router)
 app.include_router(auth_router)
 app.include_router(analytics_router)
 app.include_router(logs_router)
+app.include_router(users_router)
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -60,6 +62,11 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend" / "static"), na
 @app.get("/")
 async def root():
     return FileResponse(BASE_DIR / "frontend" / "index.html")
+
+@app.get("/profile")
+async def profile_page():
+    return FileResponse(BASE_DIR / "frontend" / "profile.html")
+
 
 @app.get("/staff")
 async def staff_page():

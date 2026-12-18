@@ -5,3 +5,4 @@ asyncpg
 pwdlib[argon2]
 pytest
 python-dotenv
+httpx

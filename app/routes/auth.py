@@ -2,7 +2,9 @@ from fastapi import APIRouter, Request, HTTPException, Response
 from pydantic import BaseModel
 
 import secrets
-from app.modules.users import register_user, authenticate_user, get_user
+from app.modules.users import (
+    register_user, authenticate_user, get_user, update_user, change_password
+)
 from app.modules.action_logs import record_action
 
 
@@ -17,6 +19,34 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str
+    email: str
+    current_password: str | None = None
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+def invalidate_user_sessions(request: Request, user_id: int) -> None:
+    """Закрыть все сессии аккаунта в используемом хранилище сессий."""
+    sessions = request.app.state.sessions
+    for token, owner_id in list(sessions.items()):
+        if owner_id == user_id:
+            sessions.pop(token, None)
+
+
+def public_user(user):
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "role": user.role,
+        "is_active": user.is_active
+    }
 
 @router.post("/register", status_code=201)
 async def register(request: Request, data: RegisterRequest):
@@ -143,6 +173,42 @@ async def me(request: Request):
     }
 
 
+@router.put("/me")
+async def edit_profile(request: Request, data: ProfileUpdateRequest):
+    user = await get_current_user(request)
+    try:
+        updated = await update_user(
+            request.app.state.pool, user.id, data.full_name,
+            data.email, current_password=data.current_password
+        )
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+
+    return public_user(updated)
+
+
+@router.post("/change-password")
+async def update_password(
+    request: Request,
+    response: Response,
+    data: PasswordChangeRequest
+):
+    user = await get_current_user(request)
+    try:
+        await change_password(
+            request.app.state.pool,
+            user.id,
+            data.current_password,
+            data.new_password
+        )
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+
+    invalidate_user_sessions(request, user.id)
+    response.delete_cookie("session")
+    return {"message": "Пароль изменён. Войдите снова."}
+
+
 @router.post("/logout")
 async def logout(request: Request, response: Response):
 
@@ -188,4 +254,10 @@ async def require_staff(request: Request):
     if user.role not in ("librarian", "admin"):
         raise HTTPException(403, "Недостаточно прав")
 
+    return user
+
+async def require_admin(request: Request):
+    user = await get_current_user(request)
+    if user.role != "admin":
+        raise HTTPException(403, "Доступ только для администратора")
     return user
