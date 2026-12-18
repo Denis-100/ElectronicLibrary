@@ -5,7 +5,7 @@ from contextlib import ExitStack
 import uvicorn
 from contextlib import asynccontextmanager
 
-from app.bootstrap import prepare_database
+from app.bootstrap import get_app_mode, prepare_database
 from app.routes.catalog import router as catalog_router
 from app.routes.auth import router as auth_router
 from app.routes.analytics import router as analytics_router
@@ -18,17 +18,17 @@ from fastapi.staticfiles import StaticFiles
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    persist_sessions = os.getenv("DEV_PERSIST_SESSIONS", "false").strip().lower() == "true"
+    if persist_sessions and get_app_mode() != "demo":
+        raise RuntimeError("DEV_PERSIST_SESSIONS разрешён только в APP_MODE=demo")
+
     app.state.pool, app.state.mode, app.state.database_name = await prepare_database()
     print(f"Режим: {app.state.mode} | База: {app.state.database_name}")
 
     try:
         with ExitStack() as stack:
 
-            if os.getenv("DEV_PERSIST_SESSIONS", "false").strip().lower() == "true":
-                if app.state.mode != "demo":
-                    raise RuntimeError(
-                        "DEV_PERSIST_SESSIONS разрешён только в APP_MODE=demo"
-                    )
+            if persist_sessions:
                 session_dir = BASE_DIR / ".dev-sessions" / "demo"
                 session_dir.mkdir(exist_ok=True)
 
