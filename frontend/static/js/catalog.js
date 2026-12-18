@@ -10,6 +10,14 @@ const sortOrder = document.getElementById("sortOrder")
 const resetFilters = document.getElementById("resetFilters")
 let searchTimeout = null
 let searchController = null
+let catalogRole = null
+
+function setCatalogRole(role) {
+    catalogRole = role
+    document.querySelectorAll("[data-reader-only]").forEach(element => {
+        element.hidden = role !== "reader"
+    })
+}
 
 async function loadGenres() {
     try {
@@ -108,6 +116,8 @@ function renderBook(book) {
     const reserveButton = document.createElement("button")
     reserveButton.className = "button button--primary"
     reserveButton.textContent = "Зарезервировать"
+    reserveButton.dataset.readerOnly = ""
+    reserveButton.hidden = catalogRole !== "reader"
 
     reserveButton.addEventListener("click", () => {
         reserveBook(book.id, availability)
@@ -118,13 +128,6 @@ function renderBook(book) {
     card.append(title, author, year, availability, reserveButton)
     booksContainer.append(card)
 }
-
-searchForm.addEventListener("submit", (event) => {
-    event.preventDefault()
-    loadBooks()
-})
-
-loadBooks()
 
 async function loadAvailability(bookId, element) {
     try {

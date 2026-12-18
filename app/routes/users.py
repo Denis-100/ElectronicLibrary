@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from typing import Literal
 
-from app.modules.users import list_users, set_user_active
+from app.modules.users import list_users, set_user_active, set_user_role
 from app.routes.auth import (
     invalidate_user_sessions, public_user, require_admin
 )
@@ -53,4 +54,23 @@ async def update_account_status(
     if not user.is_active:
         invalidate_user_sessions(request, user.id)
 
+    return public_user(user)
+
+class AccountRoleRequest(BaseModel):
+    role: Literal["reader", "librarian", "admin"]
+
+
+@router.patch("/{user_id}/role")
+async def update_account_role(
+    request: Request, user_id: int, data: AccountRoleRequest
+):
+    admin = await require_admin(request)
+    try:
+        user = await set_user_role(
+            request.app.state.pool, admin.id, user_id, data.role
+        )
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+
+    # get_current_user reads the current role from PostgreSQL on each request.
     return public_user(user)

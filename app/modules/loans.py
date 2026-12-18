@@ -251,3 +251,29 @@ async def list_active_loans(
         )
 
     return [Loan(**dict(row)) for row in rows]
+
+async def list_user_loans(pool: asyncpg.Pool, user_id: int) -> list[dict]:
+    """Личные выдачи и история возвратов без данных других пользователей."""
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT l.*, b.id AS book_id, b.title, b.author, bc.inventory_number
+            FROM loans l
+            JOIN book_copies bc ON bc.id = l.copy_id
+            JOIN books b ON b.id = bc.book_id
+            WHERE l.user_id = $1
+            ORDER BY l.issued_at DESC, l.id DESC
+            """, user_id
+        )
+    result = []
+    for row in rows:
+        loan = Loan(**dict(row))
+        result.append({
+            "id": loan.id, "book_id": row["book_id"],
+            "title": row["title"], "author": row["author"],
+            "inventory_number": row["inventory_number"],
+            "issued_at": loan.issued_at, "due_date": loan.due_date,
+            "returned_at": loan.returned_at,
+            "overdue_days": calculate_overdue_days(loan)
+        })
+    return result

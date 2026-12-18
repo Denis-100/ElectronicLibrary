@@ -17,10 +17,12 @@ async function loadUser() {
         registerToggle.hidden = signedIn
         registerForm.hidden = true
 
-        if (signedIn) {
-            const user = await response.json()
-            userName.textContent = user.full_name
-        }
+        const user = signedIn ? await response.json() : null
+        if (user) userName.textContent = user.full_name
+        document.querySelectorAll("[data-staff-only]").forEach(element => {
+            element.hidden = !["librarian", "admin"].includes(user?.role)
+        })
+        setCatalogRole(user?.role ?? null)
     } catch {
         authMessage.textContent = "Не удалось проверить авторизацию"
     }

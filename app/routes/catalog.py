@@ -73,21 +73,6 @@ async def reserve(request: Request, book_id: int):
 
         raise HTTPException(400, detail=str(e))
 
-    user = await require_reader(request)
-    pool = request.app.state.pool
-
-    try:
-        reservation = await reserve_book(
-            pool,
-            user.id,
-            book_id
-        )
-
-    except ValueError as e:
-        raise HTTPException(400, detail=str(e))
-
-    return reservation
-
 @router.post("", status_code=201)
 async def create_book(
     request: Request,

@@ -125,6 +125,12 @@ async def cancel_reservation(
         raise ValueError("Некорректный ID")
 
     async with pool.acquire() as conn, conn.transaction():
+        can_cancel = await conn.fetchval(
+            "SELECT is_active AND role = 'reader' FROM users "
+            "WHERE id = $1 FOR UPDATE", user_id
+        )
+        if not can_cancel:
+            raise ValueError("Читатель не найден или недоступен")
 
         old_row = await conn.fetchrow(
             """
@@ -181,3 +187,21 @@ async def expire_reservations(pool: asyncpg.Pool) -> int:
         )
 
     return len(rows)
+
+async def list_user_reservations(pool: asyncpg.Pool, user_id: int) -> list[dict]:
+    """История владельца, включая истёкшие и отменённые резервы."""
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT r.id, r.created_at, r.expires_at,
+                   CASE WHEN r.status = 'active' AND r.expires_at <= NOW()
+                        THEN 'expired' ELSE r.status END AS status,
+                   b.id AS book_id, b.title, b.author, bc.inventory_number
+            FROM reservations r
+            JOIN book_copies bc ON bc.id = r.copy_id
+            JOIN books b ON b.id = bc.book_id
+            WHERE r.user_id = $1
+            ORDER BY r.created_at DESC, r.id DESC
+            """, user_id
+        )
+    return [dict(row) for row in rows]

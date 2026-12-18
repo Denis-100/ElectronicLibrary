@@ -370,3 +370,25 @@ select.book-form__input {
 .page [hidden] {
     display: none !important;
 }
+
+.profile__history {
+    grid-column: 1 / -1;
+}
+
+.personal-list {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    margin-bottom: 20px;
+}
+
+.personal-list article {
+    padding: 14px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+.personal-list h3 {
+    margin-top: 0;
+}
