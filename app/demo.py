@@ -516,7 +516,8 @@ async def demo_users(pool, genre_id: int):
         pool,
         user.id,
         "Обновлённое имя",
-        f"updated-{suffix}@example.com"
+        f"updated-{suffix}@example.com",
+        current_password=password
     )
 
     assert user.full_name == "Обновлённое имя"
