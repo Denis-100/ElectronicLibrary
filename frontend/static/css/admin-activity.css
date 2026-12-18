@@ -23,3 +23,5 @@
     .admin-activity-entry { grid-column: 1 / -1; }
     .admin-activity-journal .button { flex: 1 1 12rem; }
 }
+#logsFilters label { flex-basis: 150px; }
+#logsFilters select { padding-inline: 8px; }
