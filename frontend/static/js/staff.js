@@ -3,18 +3,130 @@
     const form=$("bookForm"),dialog=$("bookDialog")
     let editingId=null,books=[],copies=[],readers=[],copyBookId=null,counts=new Map()
     const copiesDialog=$("copiesDialog"),copiesForm=$("copiesForm")
+    const limit=100, selection=new Set()
+    const bulkDialog=$("bookBulkDialog"), bulkForm=$("bookBulkForm"), bulkGenre=$("bookBulkGenre")
+    let visibleBooks=[], bulkSnapshot=[], bulkAction=null, bulkPending=false
+    const bulkHint="Можно выбрать до 100 книг из показанных."
+
+    function renderSelection(note=bulkHint){
+        $("bulkCount").textContent="Выбрано: "+selection.size
+        $("bulkActions").hidden=!selection.size
+        $("bulkClear").disabled=!selection.size
+        const large=visibleBooks.length>limit
+        $("bulkSelectVisible").disabled=large||!visibleBooks.length||selection.size===visibleBooks.length
+        $("bulkSelectionNote").textContent=large?note+" Чтобы выбрать все показанные, уточните поиск.":note
+        for(const box of $("staffBooks").querySelectorAll("[data-select-book]")){
+            box.checked=selection.has(Number(box.value))
+            box.disabled=!box.checked&&selection.size>=limit
+        }
+    }
+
+    $("bulkSelectVisible").addEventListener("click",()=>{
+        if(visibleBooks.length>limit)return
+        for(const book of visibleBooks)selection.add(book.id)
+        $("bulkClear").disabled=false
+        $("bulkClear").focus()
+        renderSelection()
+    })
+    $("bulkClear").addEventListener("click",()=>{
+        selection.clear()
+        renderSelection("Выбор снят. "+bulkHint)
+        if(!$("bulkSelectVisible").disabled)$("bulkSelectVisible").focus()
+        else $("staffSearch").focus()
+    })
+    function setBulkPending(value){
+        bulkPending=value
+        bulkDialog.setAttribute("aria-busy",String(value))
+        $("closeBookBulk").disabled=value
+        $("confirmBookBulk").disabled=value
+        bulkGenre.disabled=value||bulkAction!=="genre"
+    }
+    function openBulk(action){
+        bulkSnapshot=visibleBooks.filter(book=>selection.has(book.id))
+        if(!bulkSnapshot.length)return
+        bulkAction=action
+        bulkForm.reset()
+        bulkForm.hidden=false
+        $("bookBulkOutcome").hidden=true
+        $("bookBulkResults").replaceChildren()
+        notice($("bookBulkMessage"))
+        const archival=action==="archive"
+        $("bookBulkTitle").textContent=archival?"Архивировать выбранные книги?":"Изменить жанр выбранных книг?"
+        $("bookBulkScope").textContent="Выбрано: "+bulkSnapshot.length+". "+(archival?
+            "Книги с действующей выдачей или резервом останутся в фонде. История сохранится.":
+            "Новый жанр будет применён только к перечисленным книгам.")
+        $("bookBulkBooks").replaceChildren(...bulkSnapshot.map(book=>node("li",book.title+" · "+book.author)))
+        $("bookBulkGenreField").hidden=archival
+        bulkGenre.required=!archival
+        $("confirmBookBulk").textContent=archival?"Архивировать":"Изменить жанр"
+        setBulkPending(false)
+        bulkDialog.showModal()
+    }
+    $("openBulkArchive").addEventListener("click",()=>openBulk("archive"))
+    $("openBulkGenre").addEventListener("click",()=>openBulk("genre"))
+    $("closeBookBulk").addEventListener("click",()=>{if(!bulkPending)bulkDialog.close()})
+    bulkDialog.addEventListener("cancel",e=>{if(bulkPending)e.preventDefault()})
+    bulkDialog.addEventListener("close",()=>{if(!selection.size)$("staffSearch").focus()})
+    bulkForm.addEventListener("submit",async e=>{
+        e.preventDefault()
+        if(bulkPending||!bulkSnapshot.length)return
+        const body={book_ids:bulkSnapshot.map(book=>book.id),confirmed:true}
+        if(bulkAction==="genre")body.genre_id=Number(bulkGenre.value)
+        setBulkPending(true)
+        notice($("bookBulkMessage"),"Выполняем операцию…")
+        try{
+            const data=await api("/api/books/bulk/"+bulkAction,{method:"POST",body})
+            const names=new Map(bulkSnapshot.map(book=>[book.id,book.title+" · "+book.author]))
+            const summary=$("bookBulkSummary")
+            summary.textContent="Изменено: "+data.updated_count+". Без изменений: "+data.unchanged_count+". Отклонено: "+data.rejected_count+"."
+            $("bookBulkResults").replaceChildren(...data.rows.map(row=>{
+                const item=node("li")
+                item.append(node("strong",names.get(row.book_id)||"Книга №"+row.book_id))
+                const label=row.status==="updated"?(bulkAction==="archive"?"Архивирована":"Жанр изменён"):
+                    row.status==="unchanged"?"Без изменений":"Отклонено"
+                const line=node("small")
+                line.append(status(label,row.status==="updated"?"good":row.status==="rejected"?"bad":""))
+                item.append(line)
+                if(row.reason)item.append(node("small",row.reason))
+                return item
+            }))
+            selection.clear()
+            bulkSnapshot=[]
+            bulkForm.hidden=true
+            $("bookBulkOutcome").hidden=false
+            notice($("bookBulkMessage"))
+            await Promise.all([loadBooks(),loadCirculation()])
+            summary.focus()
+        }catch(error){notice($("bookBulkMessage"),error.message,true)}
+        finally{setBulkPending(false)}
+    })
+
     function renderBooks(){
         const search=$("staffSearch").value.trim().toLocaleLowerCase()
         const filtered=books.filter(b=>(b.title+" "+b.author).toLocaleLowerCase().includes(search))
+        visibleBooks=filtered
+        const visible=new Set(filtered.map(book=>book.id))
+        const before=selection.size
+        for(const id of selection)if(!visible.has(id))selection.delete(id)
+        const pruned=before-selection.size
         $("staffBookCount").textContent=`Показано ${filtered.length} из ${books.length}`
         $("staffBooks").replaceChildren(...filtered.map(book=>{
             const tr=node("tr"),title=node("td",undefined,"staff-book-name"),year=node("td",undefined,"staff-book-year"),controls=node("td",undefined,"staff-book-controls"),actions=node("div",undefined,"actions staff-book-actions")
             const yearCaption=node("span","Год: ","staff-year-caption")
             yearCaption.setAttribute("aria-hidden","true")
             year.append(yearCaption,String(book.publication_year??"—"))
-            title.append(node("strong",book.title),node("span",book.author,"muted"))
+            const pick=node("label",undefined,"staff-book-pick"), checkbox=node("input"), caption=node("span")
+            checkbox.type="checkbox";checkbox.value=book.id;checkbox.dataset.selectBook=""
+            checkbox.setAttribute("aria-label","Выбрать: "+book.title+" · "+book.author)
+            checkbox.addEventListener("change",()=>{
+                if(checkbox.checked&&selection.size<limit)selection.add(book.id)
+                else selection.delete(book.id)
+                renderSelection()
+            })
+            caption.append(node("strong",book.title),node("span",book.author,"muted"))
+            pick.append(checkbox,caption);title.append(pick)
             const count=counts.get(book.id)
-            if(count)title.append(node("span",`Экземпляры: ${count.total_count} · Доступно: ${count.available_count}`,"muted"))
+            if(count)caption.append(node("span",`Экземпляры: ${count.total_count} · Доступно: ${count.available_count}`,"muted"))
             const addCopies=node("button","Экземпляры","button button--quiet")
             addCopies.type="button";addCopies.dataset.addCopies="";addCopies.setAttribute("aria-label",`Добавить экземпляры: ${book.title}`)
             addCopies.addEventListener("click",()=>{copyBookId=book.id;copiesForm.reset();$("copiesBook").textContent=book.title;notice($("copiesMessage"));copiesDialog.showModal()})
@@ -28,6 +140,7 @@
             actions.append(edit,addCopies,archive);controls.append(actions);tr.append(title,year,controls);return tr
         }))
         if(!filtered.length){const tr=node("tr",undefined,"staff-empty-row"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
+        renderSelection(pruned?"Снято с невидимых книг: "+pruned+". "+bulkHint:bulkHint)
     }
     function openBook(book){
         editingId=book?.id??null;form.reset();notice($("bookMessage"));$("copyCountField").hidden=Boolean(book);$("copyCount").disabled=Boolean(book)
@@ -121,7 +234,7 @@
     })
     ;(async()=>{const user=await ready;if(!["librarian","admin"].includes(user?.role)){deny($("staffMessage"),user);return}
         $("staffPanel").hidden=false
-        try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt)}}catch(error){notice($("staffMessage"),error.message,true)}
+        try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt);bulkGenre.append(opt.cloneNode(true))}}catch(error){notice($("staffMessage"),error.message,true)}
         await Promise.all([loadBooks(),loadCirculation()])
     })()
 })()

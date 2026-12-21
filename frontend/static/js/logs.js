@@ -16,6 +16,8 @@ const actionNames = {
     auto_cancel_reservation: "Автоматическая отмена резервирования",
     create_book: "Добавление книги",
     import_books: "Импорт книг",
+    bulk_archive_book: "Массовое архивирование книг",
+    bulk_change_book_genre: "Массовое изменение жанра",
     update_book: "Редактирование книги",
     archive_book: "Архивирование книги",
     reserve_book: "Резервирование",

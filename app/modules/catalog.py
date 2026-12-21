@@ -362,77 +362,63 @@ async def update_book(
 
         return updated_book
 
+async def lock_catalogue_book(conn: asyncpg.Connection, book_id: int):
+    # Reserve and issue take this same parent-row lock before checking copies.
+    return await conn.fetchrow("SELECT * FROM books WHERE id = $1 FOR UPDATE", book_id)
+
+
+async def archive_locked_book(conn: asyncpg.Connection, book) -> Book:
+    """Archive an active row locked by the caller in this transaction."""
+    book_id = book["id"]
+    occupied = await conn.fetchval(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM loans l
+            JOIN book_copies bc ON bc.id = l.copy_id
+            WHERE bc.book_id = $1
+            AND l.returned_at IS NULL
+        )
+        OR EXISTS(
+            SELECT 1 FROM reservations r
+            JOIN book_copies bc ON bc.id = r.copy_id
+            WHERE bc.book_id = $1
+            AND r.status = 'active'
+            AND r.expires_at > NOW()
+        )
+        """,
+        book_id,
+    )
+    if occupied:
+        raise ValueError("Нельзя архивировать книгу с активными выдачами или резервами")
+    row = await conn.fetchrow(
+        "UPDATE books SET is_active = FALSE WHERE id = $1 RETURNING *", book_id,
+    )
+    return Book(**dict(row))
+
+
 async def archive_book(
     pool: asyncpg.Pool,
     book_id: int,
-    actor_id: int | None = None
+    actor_id: int | None = None,
 ) -> Book:
-
     if book_id <= 0:
         raise ValueError("Некорректный ID книги")
 
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-
-            book = await conn.fetchrow(
-                """
-                SELECT * FROM books
-                WHERE id = $1 AND is_active = TRUE
-                FOR UPDATE
-                """,
-                book_id
-            )
-
-            if book is None:
-                raise ValueError("Книга не найдена или уже архивирована")
-
-            occupied = await conn.fetchval(
-                """
-                SELECT EXISTS(
-                    SELECT 1 FROM loans l
-                    JOIN book_copies bc ON bc.id = l.copy_id
-                    WHERE bc.book_id = $1
-                    AND l.returned_at IS NULL
-                )
-                OR EXISTS(
-                    SELECT 1 FROM reservations r
-                    JOIN book_copies bc ON bc.id = r.copy_id
-                    WHERE bc.book_id = $1
-                    AND r.status = 'active'
-                    AND r.expires_at > NOW()
-                )
-                """,
-                book_id
-            )
-
-            if occupied:
-                raise ValueError(
-                    "Нельзя архивировать книгу с активными выдачами или резервами"
-                )
-
-            row = await conn.fetchrow(
-                """
-                UPDATE books
-                SET is_active = FALSE
-                WHERE id = $1
-                RETURNING *
-                """,
-                book_id
-            )
-
-            archived_book = Book(**dict(row))
-
-            await record_action(
-                conn,
-                action="archive_book",
-                entity_type="book",
-                entity_id=book_id,
-                user_id=actor_id,
-                old_values=dict(book),
-                new_values=archived_book.model_dump(mode="json")
-            )
-
-            return archived_book
+    async with pool.acquire() as conn, conn.transaction():
+        book = await lock_catalogue_book(conn, book_id)
+        if book is None or not book["is_active"]:
+            raise ValueError("Книга не найдена или уже архивирована")
+        archived_book = await archive_locked_book(conn, book)
+        await record_action(
+            conn,
+            action="archive_book",
+            entity_type="book",
+            entity_id=book_id,
+            user_id=actor_id,
+            old_values=dict(book),
+            new_values=archived_book.model_dump(mode="json"),
+        )
+        return archived_book
 
 
 async def get_copy(

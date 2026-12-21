@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from app.bootstrap import get_app_mode, prepare_database
 from app.routes.catalog import router as catalog_router
 from app.routes.book_import import router as book_import_router
+from app.routes.bulk_books import router as bulk_books_router
 from app.routes.auth import router as auth_router
 from app.routes.analytics import router as analytics_router
 from app.routes.action_logs import router as logs_router
@@ -54,6 +55,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Электронная библиотека", lifespan=lifespan)
 app.include_router(book_import_router)
+app.include_router(bulk_books_router)
 app.include_router(catalog_router)
 app.include_router(auth_router)
 app.include_router(analytics_router)

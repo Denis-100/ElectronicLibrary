@@ -2,9 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Рабочее место — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css?v=fbe086eea156">
-<link rel="stylesheet" href="/static/css/workspace.css?v=fbe086eea156">
-<script src="/static/js/shell.js?v=fbe086eea156" defer></script><script src="/static/js/staff.js?v=fbe086eea156" defer></script><script src="/static/js/book-import.js?v=fbe086eea156" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=b6219dbfd42e">
+<link rel="stylesheet" href="/static/css/workspace.css?v=b6219dbfd42e">
+<script src="/static/js/shell.js?v=b6219dbfd42e" defer></script><script src="/static/js/staff.js?v=b6219dbfd42e" defer></script><script src="/static/js/book-import.js?v=b6219dbfd42e" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -33,6 +33,18 @@
         <div class="staff-find">
           <div class="staff-find-label"><label for="staffSearch">Поиск в фонде</label><output id="staffBookCount" for="staffSearch" aria-live="polite" class="work-counter"></output></div>
           <div class="staff-search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.6"/><path d="m15 15 4 4"/></svg><input type="search" id="staffSearch" placeholder="Название или автор"></div>
+        </div>
+        <div class="staff-bulk" role="group" aria-label="Массовые действия в фонде">
+          <div class="actions staff-bulk-actions">
+            <button type="button" class="button button--quiet" id="bulkSelectVisible" disabled>Выбрать показанные</button>
+            <button type="button" class="button button--quiet" id="bulkClear" disabled>Снять выбор</button>
+            <output id="bulkCount" class="work-counter" aria-live="polite">Выбрано: 0</output>
+          </div>
+          <p id="bulkSelectionNote" class="muted" role="status">Можно выбрать до 100 книг из показанных.</p>
+          <div id="bulkActions" class="actions staff-bulk-actions" hidden>
+            <button type="button" class="button button--quiet" id="openBulkGenre">Изменить жанр</button>
+            <button type="button" class="button button--danger" id="openBulkArchive">Архивировать выбранные</button>
+          </div>
         </div>
         <div class="table-wrap responsive-table staff-table">
           <table><thead><tr><th scope="col">Книга / автор</th><th scope="col">Год</th><th scope="col">Действия</th></tr></thead><tbody id="staffBooks"></tbody></table>
@@ -85,6 +97,21 @@
           <a id="downloadBookImportReport" class="button button--quiet" download="import-errors.csv" hidden>Скачать отчёт об ошибках</a>
           <button id="restartBookImport" class="button button--quiet" type="button">Выбрать файл заново</button>
         </div>
+      </section>
+    </dialog>
+    <dialog id="bookBulkDialog" class="dialog" aria-labelledby="bookBulkTitle">
+      <div class="dialog-head"><h2 id="bookBulkTitle">Массовое действие</h2><button id="closeBookBulk" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+      <form id="bookBulkForm" class="stack">
+        <p id="bookBulkScope" class="muted"></p>
+        <ol id="bookBulkBooks" class="book-bulk-list" aria-label="Выбранные книги"></ol>
+        <label id="bookBulkGenreField" hidden>Новый жанр<select id="bookBulkGenre" disabled><option value="">Выберите жанр</option></select></label>
+        <button id="confirmBookBulk" type="submit" class="button button--primary">Подтвердить</button>
+      </form>
+      <p id="bookBulkMessage" class="notice" role="status"></p>
+      <section id="bookBulkOutcome" class="stack" aria-labelledby="bookBulkOutcomeTitle" hidden>
+        <h3 id="bookBulkOutcomeTitle">Результат операции</h3>
+        <p id="bookBulkSummary" class="muted" tabindex="-1"></p>
+        <ul id="bookBulkResults" class="book-bulk-list" aria-label="Результаты по книгам"></ul>
       </section>
     </dialog>
   </div>
