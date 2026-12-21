@@ -54,6 +54,9 @@
             notice($("staffMessage"),`Добавлено экземпляров: ${added.length}.`)
         }catch(error){notice($("copiesMessage"),error.message,true)}})
     })
+    window.addEventListener("library:books-imported",()=>{
+        void Promise.all([loadBooks(),loadCirculation()])
+    })
     async function loadBooks(){try{
         const [catalog,stats]=await Promise.all([api("/api/books"),api("/api/books/copy-counts")])
         books=catalog;counts=new Map(stats.map(row=>[row.book_id,row]));renderBooks()

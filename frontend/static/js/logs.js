@@ -15,6 +15,7 @@ const actionNames = {
     create_copies: "Добавление экземпляров",
     auto_cancel_reservation: "Автоматическая отмена резервирования",
     create_book: "Добавление книги",
+    import_books: "Импорт книг",
     update_book: "Редактирование книги",
     archive_book: "Архивирование книги",
     reserve_book: "Резервирование",

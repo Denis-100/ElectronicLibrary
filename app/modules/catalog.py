@@ -24,6 +24,12 @@ async def get_book(pool: asyncpg.Pool, book_id: int) -> Book | None:
 MAX_COPIES_PER_OPERATION = 100
 
 
+async def lock_book_identity_writes(conn: asyncpg.Connection) -> None:
+    """Serialize import's catalogue identity check against ordinary writers."""
+    await conn.execute("SELECT pg_advisory_xact_lock(1280197202, 18)")
+
+
+
 async def add_book(
     pool: asyncpg.Pool,
     title: str,
@@ -35,6 +41,7 @@ async def add_book(
     copies_count: int = 0,
 ) -> Book:
     async with pool.acquire() as conn, conn.transaction():
+        await lock_book_identity_writes(conn)
         return await create_book_with_copies(
             conn, title, author, genre_id, publication_year,
             copies_count=copies_count, actor_id=actor_id,
@@ -301,6 +308,7 @@ async def update_book(
     )
 
     async with pool.acquire() as conn, conn.transaction():
+        await lock_book_identity_writes(conn)
 
         old_row = await conn.fetchrow(
             """
