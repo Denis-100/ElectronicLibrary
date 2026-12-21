@@ -201,7 +201,7 @@ async def prepare_database() -> tuple[asyncpg.Pool, str, str]:
 
 
 @asynccontextmanager
-async def application_database(on_guard_loss=None):
+async def application_database(on_guard_loss=None, before_schema=None):
     """Keep a database-specific instance guard for the web process lifetime."""
     mode = get_app_mode()
     name = get_target_database(mode)
@@ -214,6 +214,10 @@ async def application_database(on_guard_loss=None):
             if on_guard_loss is not None:
                 guard.add_termination_listener(on_guard_loss)
             try:
+                # Revalidate durable restore state while holding the same
+                # lease that excludes a competing web process.
+                if before_schema is not None:
+                    await before_schema(guard)
                 # A second web server may not initialize schema or serve writes.
                 await _prepare_schema(pool, mode, name)
                 yield pool, mode, name

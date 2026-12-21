@@ -2,6 +2,9 @@
 import asyncio
 import importlib
 import shelve
+import pytest
+
+from app.database import create_pool
 
 from app.main import app
 from test_kt20 import PREFIX, add_book, backup_config, cleanup, list_backups, login, make_backup, web
@@ -109,6 +112,76 @@ def test_incompatible_restoration_does_not_replace_current_schema_or_data(backup
                 assert await app.state.pool.fetchval(
                     "SELECT kt21_fixture_note FROM books WHERE id=$1", item,
                 ) == "Новая схема и новое значение"
+                assert (await admin.get("/api/auth/me")).status_code == 200
+        finally:
+            await cleanup(name)
+    asyncio.run(scenario())
+
+
+def test_startup_rechecks_recovery_under_the_database_lease(backup_config, monkeypatch):
+    from app.modules.backups import BackupStore
+    import json
+    from test_kt20 import cleanup, web
+
+    async def scenario():
+        name, root = backup_config
+        try:
+            original = BackupStore.requires_recovery
+            checks = 0
+
+            async def earlier_read_then_interruption(self):
+                nonlocal checks
+                prior = await original(self)
+                checks += 1
+                if checks == 1:
+                    assert not prior
+                    # Simulate the other process reporting an interrupted
+                    # target restore after the early read, but before lease.
+                    folder = self._folder()
+                    assert folder == root / "release" / name
+                    row = {"action": "restore", "result": "target_pending", "operation_id": "b" * 32}
+                    (folder / "audit.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+                return prior
+
+            monkeypatch.setattr(BackupStore, "requires_recovery", earlier_read_then_interruption)
+            with pytest.raises(RuntimeError, match="предыдущего восстановления"):
+                async with web():
+                    pytest.fail("A stale early read admitted the web server")
+            assert checks == 2
+            pool = await create_pool(name)
+            try:
+                assert not await pool.fetchval("SELECT to_regclass('public.users') IS NOT NULL")
+            finally:
+                await pool.close()
+        finally:
+            await cleanup(name)
+    asyncio.run(scenario())
+
+
+def test_backup_uses_web_database_target_and_rejects_mismatch(backup_config, monkeypatch):
+    async def scenario():
+        name, _root = backup_config
+        # The fixture already verified the provided cluster is loopback.
+        # Both call paths must use the same explicit default, not PGHOST.
+        monkeypatch.delenv("DB_HOST")
+        monkeypatch.setenv("PGHOST", "unused-host.invalid")
+        try:
+            async with web() as (admin, _reader, _guest):
+                await login(admin)
+                before = await add_book(admin, "Исходная книга")
+                snapshot = await make_backup(admin)
+                after = await add_book(admin, "Маркер текущей базы")
+                store = app.state.backup_store
+                assert store.host == "127.0.0.1"
+                assert store._bound_target[0:2] == ("127.0.0.1", store.port)
+                assert store._bound_target[3] == name
+                monkeypatch.setattr(store, "_bound_target",
+                                    (*store._bound_target[:4], store._bound_target[4] + 1))
+                denied = await admin.post(f"{PREFIX}/{snapshot['id']}/restore",
+                                          json={"confirmed": True})
+                assert denied.status_code == 409, denied.text
+                assert not denied.json()["safety_backup_id"]
+                assert {r["id"] for r in (await admin.get("/api/books")).json()} == {before, after}
                 assert (await admin.get("/api/auth/me")).status_code == 200
         finally:
             await cleanup(name)

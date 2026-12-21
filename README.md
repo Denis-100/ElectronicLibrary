@@ -369,6 +369,7 @@ APP_MODE=demo
 
 
 Результаты проверок приведены в [TEST_REPORT.md](TEST_REPORT.md). Для сдачи см. [сценарии КТ13–КТ14](docs/KT13-KT14-CHECKLIST.md).
+Для КТ17–КТ22: [приёмка](docs/KT22-ACCEPTANCE.md), [чек-лист](docs/KT17-KT22-CHECKLIST.md) и [снимки интерфейса](docs/screenshots/kt17-kt22/README.md).
 
 ## Текущее состояние и ограничения
 

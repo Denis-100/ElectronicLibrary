@@ -33,14 +33,23 @@ async def lifespan(app: FastAPI):
 
     mode = get_app_mode()
     store = BackupStore(mode, get_target_database(mode))
-    if await store.requires_recovery():
-        raise RuntimeError("Результат предыдущего восстановления не подтверждён. Запуск заблокирован.")
+    async def require_known_restore_state():
+        if await store.requires_recovery():
+            raise RuntimeError("Результат предыдущего восстановления не подтверждён. Запуск заблокирован.")
+
+    await require_known_restore_state()
     gate = MaintenanceGate()
 
     def lost_guard(_):
         gate.recovery = True
 
-    async with application_database(on_guard_loss=lost_guard) as (pool, mode, database_name):
+    async def validate_under_lease(conn):
+        await require_known_restore_state()
+        await store.bind_target(conn)
+
+    async with application_database(
+        on_guard_loss=lost_guard, before_schema=validate_under_lease,
+    ) as (pool, mode, database_name):
         app.state.pool, app.state.mode, app.state.database_name = pool, mode, database_name
         app.state.maintenance_gate = gate
         app.state.backup_store = store

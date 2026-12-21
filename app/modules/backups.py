@@ -17,6 +17,8 @@ from uuid import uuid4
 
 import asyncpg
 
+from app.database import connection_settings
+
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 ID = re.compile(r"[a-f0-9]{32}")
@@ -133,10 +135,32 @@ class BackupStore:
         self.database_name = database_name
         root = Path((os.getenv("LIBRARY_BACKUP_DIR") or str(BASE_DIR / "storage" / "backups"))).expanduser()
         self.root = root.absolute()
-        self.host = os.getenv("DB_HOST") or "localhost"
-        self.port = int(os.getenv("DB_PORT", "5432"))
-        self.user = os.getenv("DB_USER") or None
+        self.connection = connection_settings()
+        self.host = self.connection["host"]
+        self.port = self.connection["port"]
+        self.user = self.connection["user"]
+        self._bound_target = None
         self._lock = asyncio.Lock()
+
+    @staticmethod
+    async def _identity(conn):
+        return tuple(await conn.fetchrow("""
+            SELECT host(inet_server_addr()), inet_server_port(),
+                   pg_postmaster_start_time(), current_database(),
+                   (SELECT oid::bigint FROM pg_database WHERE datname=current_database())
+        """))
+
+    async def bind_target(self, leased_connection):
+        self._bound_target = await self._identity(leased_connection)
+
+    async def _check_target(self, conn, database):
+        if self._bound_target is None:
+            return  # Standalone engine tests use their own isolated cluster.
+        actual = await self._identity(conn)
+        if actual[:3] != self._bound_target[:3] or (
+            database == self.database_name and actual != self._bound_target
+        ):
+            raise BackupError("backup_target_mismatch")
 
     def _folder(self) -> Path:
         # The configured root is operator-owned; no route accepts a path.
@@ -147,10 +171,13 @@ class BackupStore:
         return private_dir(private_dir(private_dir(self.root) / self.mode) / self.database_name)
 
     async def _connect(self, name: str):
-        return await asyncpg.connect(
-            host=self.host, port=self.port, user=self.user, database=name,
-            password=os.getenv("DB_PASSWORD"), passfile=os.getenv("LIBRARY_PGPASSFILE") or None, timeout=10,
-        )
+        conn = await asyncpg.connect(**self.connection, database=name, timeout=10)
+        try:
+            await self._check_target(conn, name)
+        except BaseException:
+            await conn.close()
+            raise
+        return conn
 
     @asynccontextmanager
     async def _connection(self, name: str):
@@ -253,6 +280,10 @@ class BackupStore:
                  "LANG", "LC_ALL", "LC_CTYPE", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"}
         environment = {k: v for k, v in os.environ.items() if k.upper() in allow}
         environment["PGCONNECT_TIMEOUT"] = "8"
+        if self._bound_target and self._bound_target[0]:
+            # Keep libpq on the same TCP endpoint as the application lease,
+            # while retaining the configured hostname for auth/passfile.
+            environment["PGHOSTADDR"] = self._bound_target[0]
         executable = self._tool(name)
         with self._passfile() as passfile:
             if passfile is not None:
@@ -291,7 +322,7 @@ class BackupStore:
                 raise BackupError("backup_storage_unavailable")
             yield path
             return
-        password = os.getenv("DB_PASSWORD")
+        password = self.connection["password"]
         if not password:
             yield None
             return

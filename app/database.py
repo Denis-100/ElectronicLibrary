@@ -1,22 +1,28 @@
 import os
+from getpass import getuser
 import asyncio
 import asyncpg
 from dotenv import load_dotenv
 
 load_dotenv()
 
-async def create_pool(
-    database: str | None = None
-) -> asyncpg.Pool:
+def connection_settings() -> dict:
+    """Use one explicit PostgreSQL target for normal connections and backups."""
+    return {
+        "host": os.getenv("DB_HOST") or "127.0.0.1",
+        "port": int(os.getenv("DB_PORT") or "5432"),
+        "user": os.getenv("DB_USER") or getuser(),
+        "password": os.getenv("DB_PASSWORD") or None,
+        "passfile": os.getenv("LIBRARY_PGPASSFILE") or None,
+    }
 
+
+async def create_pool(database: str | None = None) -> asyncpg.Pool:
     return await asyncpg.create_pool(
-        host=os.getenv("DB_HOST"),
-        port=int(os.getenv("DB_PORT", "5432")),
+        **connection_settings(),
         database=database if database is not None else os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
         min_size=1,
-        max_size=10
+        max_size=10,
     )
 
 async def test_connection():

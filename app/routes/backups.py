@@ -34,6 +34,7 @@ ERROR_MESSAGES = {
     "backup_incompatible_locale": "Параметры локали копии несовместимы с этой базой.",
     "backup_no_active_admin": "В проверяемых данных нет активного администратора.",
     "backup_scope_invalid": "Недопустимый режим или база для резервного копирования.",
+    "backup_target_mismatch": "Подключение к PostgreSQL не совпадает с базой запущенного приложения.",
     "backup_storage_unavailable": "Каталог копий недоступен или небезопасен.",
     "backup_tools_unavailable": "Не найдены утилиты PostgreSQL. Укажите PG_BIN_DIR в локальных настройках.",
     "backup_tools_incompatible": "Версия pg_dump или pg_restore не совпадает с основной версией сервера PostgreSQL.",
