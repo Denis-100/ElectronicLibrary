@@ -2,9 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Рабочее место — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css?v=2799959832c1">
-<link rel="stylesheet" href="/static/css/workspace.css?v=2799959832c1">
-<script src="/static/js/shell.js?v=2799959832c1" defer></script><script src="/static/js/staff.js?v=2799959832c1" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=76f909c2e48b">
+<link rel="stylesheet" href="/static/css/workspace.css?v=76f909c2e48b">
+<script src="/static/js/shell.js?v=76f909c2e48b" defer></script><script src="/static/js/staff.js?v=76f909c2e48b" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -24,11 +24,6 @@
   </div>
   <p id="staffMessage" class="notice" role="status"></p>
   <div id="staffPanel" hidden>
-    <nav class="work-shortcuts" aria-label="Операции с фондом">
-      <a href="#bookFund">Книжный фонд</a>
-      <a href="#circulation">Выдать книгу</a>
-      <a href="#activeIssuesHeading">Принять возврат</a>
-    </nav>
     <div class="staff-desk">
       <section id="bookFund" class="work-card staff-fund" aria-labelledby="staffFundHeading">
         <header class="work-card-head">
@@ -47,9 +42,12 @@
         <section class="work-card staff-issue" id="circulation" aria-labelledby="issueHeading">
           <header class="work-card-head"><div><h2 id="issueHeading">Выдача книги</h2><p class="muted">Выберите читателя и доступный экземпляр.</p></div></header>
           <form id="issueForm" class="staff-issue-form">
+            <label>Найти читателя<input id="issueReaderSearch" type="search" placeholder="Имя, email или номер"></label>
             <label>Читатель<select id="issueReader" required><option value="">Выберите читателя</option></select></label>
+            <label>Найти экземпляр<input id="issueCopySearch" type="search" placeholder="Название, автор или номер"></label>
             <label>Экземпляр<select id="issueCopy" required><option value="">Выберите экземпляр</option></select></label>
-            <button class="button button--primary" type="submit">Выдать книгу</button>
+            <output id="selectedCopyNumber" for="issueCopy" class="muted staff-selected-copy" aria-live="polite" hidden></output>
+            <button class="button button--primary" type="submit" disabled>Выдать книгу</button>
           </form>
           <p id="circulationMessage" class="notice" role="status"></p>
         </section>
@@ -60,7 +58,11 @@
         </section>
       </div>
     </div>
-    <dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><div class="staff-book-options"><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label></div><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
+    <dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><div class="staff-book-options"><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label></div><label id="copyCountField">Количество экземпляров<input id="copyCount" type="number" min="0" max="100" step="1" value="1"></label><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
+    <dialog id="copiesDialog" class="dialog" aria-labelledby="copiesTitle">
+      <div class="dialog-head"><h2 id="copiesTitle">Добавление экземпляров</h2><button id="closeCopies" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+      <form id="copiesForm" class="stack"><p id="copiesBook" class="muted"></p><label>Количество экземпляров<input id="addCopyCount" type="number" min="1" max="100" step="1" value="1" required></label><p id="copiesMessage" class="notice" role="status"></p><button class="button button--primary" type="submit">Добавить экземпляры</button></form>
+    </dialog>
   </div>
 </main>
 </div></div>

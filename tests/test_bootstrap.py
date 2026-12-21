@@ -14,6 +14,10 @@ class FakeConnection:
         self.seeded = seeded
         self.commands = []
 
+    @asynccontextmanager
+    async def transaction(self):
+        yield
+
     async def execute(self, sql, *args):
         self.commands.append(sql)
         if "CREATE TABLE users" in sql:
@@ -25,7 +29,7 @@ class FakeConnection:
         return [{"tablename": table} for table in sorted(self.tables)]
 
     async def fetchval(self, sql, *args):
-        return self.seeded
+        return True if "role = 'admin'" in sql else self.seeded
 
 
 class FakePool:

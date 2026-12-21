@@ -59,6 +59,7 @@
 .staff-issue { border-block-start: 3px solid var(--workspace-highlight); }
 .staff-issue-form, .staff-book-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; align-items: end; }
 .staff-issue-form .button { grid-column: 1 / -1; justify-self: start; }
+.staff-selected-copy { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .staff-returns .work-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .staff-returns .records .record { align-items: start; gap: .45rem; }
 .staff-returns .records .record .button { justify-self: start; }

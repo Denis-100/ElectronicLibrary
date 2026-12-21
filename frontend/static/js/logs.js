@@ -11,6 +11,9 @@ const actionNames = {
     update_profile: "Изменение профиля",
     change_password: "Смена пароля",
     change_user_access: "Изменение доступа",
+    initialize_admin: "Первичная настройка администратора",
+    create_copies: "Добавление экземпляров",
+    auto_cancel_reservation: "Автоматическая отмена резервирования",
     create_book: "Добавление книги",
     update_book: "Редактирование книги",
     archive_book: "Архивирование книги",
@@ -23,6 +26,7 @@ const actionNames = {
 const entityNames = {
     user: "Пользователь",
     book: "Книга",
+    book_copy: "Экземпляр книги",
     reservation: "Резервирование",
     loan: "Выдача",
 }

@@ -392,7 +392,7 @@ async def _change_user_access(
             )
 
             if not new_active or new_role != "reader":
-                await conn.execute(
+                changed_reservations = await conn.fetch(
                     """
                     UPDATE reservations
                     SET status = CASE
@@ -402,9 +402,19 @@ async def _change_user_access(
                     END
                     WHERE user_id = $1
                     AND status = 'active'
+                    RETURNING id, status
                     """,
                     user_id
                 )
+
+                reason = "Блокировка читателя" if not new_active else "Изменение роли читателя"
+                for reservation in changed_reservations:
+                    if reservation["status"] == "cancelled":
+                        await record_action(
+                            conn, action="auto_cancel_reservation", entity_type="reservation",
+                            entity_id=reservation["id"], user_id=admin_id, details=reason,
+                            old_values={"status": "active"}, new_values={"status": "cancelled"},
+                        )
 
             if (
                 user["role"] != new_role

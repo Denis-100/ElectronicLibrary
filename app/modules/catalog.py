@@ -1,6 +1,7 @@
 import asyncpg
 from app.models import Book, BookCopy
 from datetime import datetime, timezone
+from uuid import uuid4
 from app.modules.availability import is_copy_occupied
 from app.modules.action_logs import record_action
 
@@ -20,67 +21,106 @@ async def get_book(pool: asyncpg.Pool, book_id: int) -> Book | None:
     return Book(**dict(row))
 
 
+MAX_COPIES_PER_OPERATION = 100
+
+
 async def add_book(
     pool: asyncpg.Pool,
     title: str,
     author: str,
     genre_id: int,
     publication_year: int | None = None,
-    actor_id: int | None = None
+    actor_id: int | None = None,
+    *,
+    copies_count: int = 0,
 ) -> Book:
+    async with pool.acquire() as conn, conn.transaction():
+        return await create_book_with_copies(
+            conn, title, author, genre_id, publication_year,
+            copies_count=copies_count, actor_id=actor_id,
+        )
 
+
+async def create_book_with_copies(
+    conn: asyncpg.Connection, title: str, author: str, genre_id: int,
+    publication_year: int | None = None, *, copies_count: int = 0,
+    actor_id: int | None = None,
+) -> Book:
+    """Create one complete catalogue record using the caller's transaction."""
     title = title.strip()
     author = author.strip()
-
     if not title or len(title) > 255:
         raise ValueError("Некорректное название книги")
-
     if not author or len(author) > 255:
         raise ValueError("Некорректное имя автора")
-
-    if genre_id <= 0:
+    if not 0 < genre_id <= 2147483647:
         raise ValueError("Некорректный ID жанра")
+    if publication_year is not None and not 1 <= publication_year <= 32767:
+        raise ValueError("Некорректный год издания")
+    validate_copy_count(copies_count, minimum=0)
+    if not await conn.fetchval("SELECT EXISTS(SELECT 1 FROM genres WHERE id=$1)", genre_id):
+        raise ValueError("Жанр не найден")
+    row = await conn.fetchrow(
+        "INSERT INTO books (title, author, genre_id, publication_year) "
+        "VALUES ($1, $2, $3, $4) RETURNING *",
+        title, author, genre_id, publication_year,
+    )
+    book = Book(**dict(row))
+    await record_action(
+        conn, action="create_book", entity_type="book", entity_id=book.id,
+        user_id=actor_id, new_values=book.model_dump(mode="json"),
+    )
+    if copies_count:
+        await _create_copies(conn, book.id, copies_count, actor_id)
+    return book
 
-    if publication_year is not None:
-        if not 1 <= publication_year <= 32767:
-            raise ValueError("Некорректный год издания")
 
+def validate_copy_count(count: int, *, minimum: int = 1) -> None:
+    if type(count) is not int or not minimum <= count <= MAX_COPIES_PER_OPERATION:
+        raise ValueError(f"Количество экземпляров должно быть от {minimum} до {MAX_COPIES_PER_OPERATION}")
+
+
+async def _insert_copy(conn, book_id: int, inventory_number: str) -> BookCopy:
+    row = await conn.fetchrow(
+        "INSERT INTO book_copies (book_id, inventory_number) VALUES ($1, $2) "
+        "ON CONFLICT (inventory_number) DO NOTHING RETURNING *",
+        book_id, inventory_number,
+    )
+    if row is None:
+        raise ValueError("Инвентарный номер уже существует")
+    return BookCopy(**dict(row))
+
+
+async def _create_copies(conn, book_id: int, count: int, actor_id: int | None) -> list[BookCopy]:
+    copies = []
+    for _ in range(count):
+        for attempt in range(3):
+            part = uuid4().hex[:12].upper()
+            try:
+                copy = await _insert_copy(conn, book_id, f"ИНВ-{part[:6]}-{part[6:]}")
+            except ValueError:
+                if attempt == 2:
+                    raise
+            else:
+                copies.append(copy)
+                break
+    await record_action(
+        conn, action="create_copies", entity_type="book", entity_id=book_id,
+        user_id=actor_id, new_values={"count": count, "copy_ids": [copy.id for copy in copies]},
+    )
+    return copies
+
+
+async def add_copies(pool: asyncpg.Pool, book_id: int, count: int, actor_id: int) -> list[BookCopy]:
+    validate_copy_count(count)
+    if not 0 < book_id <= 2147483647:
+        raise ValueError("Некорректный ID книги")
     async with pool.acquire() as conn, conn.transaction():
-
-        genre_exist = await conn.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM genres WHERE id = $1)",
-            genre_id
-        )
-
-        if not genre_exist:
-            raise ValueError("Жанр не найден")
-
-        row = await conn.fetchrow(
-            """
-            INSERT INTO books (
-                title, author, genre_id, publication_year
-            )
-            VALUES ($1, $2, $3, $4)
-            RETURNING *
-            """,
-            title,
-            author,
-            genre_id,
-            publication_year
-        )
-
-        book = Book(**dict(row))
-
-        await record_action(
-            conn,
-            action="create_book",
-            entity_type="book",
-            entity_id=book.id,
-            user_id=actor_id,
-            new_values=book.model_dump(mode="json")
-        )
-
-        return book
+        if not await conn.fetchval(
+            "SELECT id FROM books WHERE id = $1 AND is_active FOR UPDATE", book_id,
+        ):
+            raise ValueError("Книга не найдена или архивирована")
+        return await _create_copies(conn, book_id, count, actor_id)
 
 async def add_copy(
     pool: asyncpg.Pool,
@@ -111,21 +151,7 @@ async def add_copy(
             if book_exist is None:
                 raise ValueError("Книга не найдена или архивирована")
 
-            try:
-                row = await conn.fetchrow(
-                    """
-                    INSERT INTO book_copies (book_id, inventory_number)
-                    VALUES ($1, $2)
-                    RETURNING *
-                    """,
-                    book_id,
-                    inventory_number
-                )
-
-            except asyncpg.UniqueViolationError:
-                raise ValueError("Инвентарный номер уже существует")
-
-            return BookCopy(**dict(row))
+            return await _insert_copy(conn, book_id, inventory_number)
 
 
 async def search_books(
@@ -535,3 +561,22 @@ async def archive_copy(
             )
 
             return BookCopy(**dict(row))
+
+async def staff_book_copy_counts(pool: asyncpg.Pool) -> list[dict]:
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT b.id AS book_id, count(bc.id) AS total_count,
+                   count(bc.id) FILTER (
+                       WHERE NOT EXISTS (
+                           SELECT 1 FROM loans l
+                           WHERE l.copy_id=bc.id AND l.returned_at IS NULL
+                       ) AND NOT EXISTS (
+                           SELECT 1 FROM reservations r WHERE r.copy_id=bc.id
+                           AND r.status='active' AND r.expires_at > NOW()
+                       )
+                   ) AS available_count
+            FROM books b
+            LEFT JOIN book_copies bc ON bc.book_id=b.id AND bc.is_active
+            WHERE b.is_active GROUP BY b.id ORDER BY b.id
+        """)
+    return [dict(row) for row in rows]

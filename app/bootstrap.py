@@ -1,5 +1,6 @@
 """Подготовка выбранной PostgreSQL при запуске веб-приложения."""
 
+import asyncio
 import os
 import re
 from pathlib import Path
@@ -7,6 +8,8 @@ from pathlib import Path
 import asyncpg
 
 from app.database import create_pool
+from app.modules.users import hasher, validate_email, validate_full_name
+from app.modules.action_logs import record_action
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 CORE_TABLES = {
@@ -21,6 +24,8 @@ DEMO_SEEDS = (
     "seed_demo_activity.sql",
 )
 BOOTSTRAP_LOCK = 2026121801
+RELEASE_GENRES = ("Детектив", "Приключения", "Программирование", "Роман", "Фантастика", "Фэнтези")
+
 
 
 def get_app_mode() -> str:
@@ -87,6 +92,45 @@ async def open_or_create_database(name: str) -> asyncpg.Pool:
     return await create_pool(name)
 
 
+async def prepare_release_defaults(conn) -> None:
+    """Only trusted host configuration can initialize the first release admin."""
+    async with conn.transaction():
+        await conn.execute(
+            "INSERT INTO genres (name) SELECT candidate.name FROM unnest($1::text[]) candidate(name) "
+            "WHERE NOT EXISTS (SELECT 1 FROM genres WHERE genres.name=candidate.name) "
+            "ON CONFLICT (name) DO NOTHING",
+            RELEASE_GENRES,
+        )
+        if await conn.fetchval("SELECT EXISTS(SELECT 1 FROM users WHERE role = 'admin')"):
+            return
+        email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip()
+        password = os.getenv("INITIAL_ADMIN_PASSWORD", "")
+        if not email or not password:
+            raise RuntimeError(
+                "Для первого запуска release задайте INITIAL_ADMIN_EMAIL и "
+                "INITIAL_ADMIN_PASSWORD в локальном .env."
+            )
+        try:
+            email = validate_email(email)
+            name = validate_full_name(os.getenv("INITIAL_ADMIN_NAME", "Администратор"))
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from None
+        if not 12 <= len(password) <= 128 or not password.strip():
+            raise RuntimeError("INITIAL_ADMIN_PASSWORD: нужен уникальный пароль длиной 12–128 символов")
+        password_hash = await asyncio.to_thread(hasher.hash, password)
+        admin_id = await conn.fetchval(
+            "INSERT INTO users (full_name, email, password_hash, role) "
+            "VALUES ($1, $2, $3, 'admin') ON CONFLICT (email) DO NOTHING RETURNING id",
+            name, email, password_hash,
+        )
+        if admin_id is None:
+            raise RuntimeError("INITIAL_ADMIN_EMAIL уже занят: укажите свободный адрес")
+        await record_action(
+            conn, action="initialize_admin", entity_type="user",
+            entity_id=admin_id, user_id=admin_id,
+        )
+
+
 async def prepare_database() -> tuple[asyncpg.Pool, str, str]:
     """Вернуть (pool, mode, database_name), не меняя существующие данные."""
     mode = get_app_mode()
@@ -140,6 +184,8 @@ async def prepare_database() -> tuple[asyncpg.Pool, str, str]:
                             "INSERT INTO demo_bootstrap (name) "
                             "VALUES ('initial_data_v1')"
                         )
+                else:
+                    await prepare_release_defaults(conn)
             finally:
                 await conn.execute(
                     "SELECT pg_advisory_unlock($1::bigint)", BOOTSTRAP_LOCK

@@ -292,16 +292,17 @@ async def list_user_loans(pool: asyncpg.Pool, user_id: int) -> list[dict]:
     return result
 
 
-async def circulation_options(pool: asyncpg.Pool) -> dict:
+async def circulation_options(pool: asyncpg.Pool, *, include_email: bool = False) -> dict:
     """Минимальные справочники для оформления выдачи сотрудником."""
     async with pool.acquire() as conn:
         readers = await conn.fetch(
-            "SELECT id, full_name FROM users WHERE role = 'reader' "
-            "AND is_active ORDER BY full_name, id"
+            "SELECT id, full_name, CASE WHEN $1::boolean THEN email END AS email "
+            "FROM users WHERE role = 'reader' AND is_active ORDER BY full_name, id",
+            include_email,
         )
         copies = await conn.fetch(
             """
-            SELECT bc.id, bc.inventory_number, b.title,
+            SELECT bc.id, bc.inventory_number, b.title, b.author,
                    r.user_id AS reserved_for
             FROM book_copies bc
             JOIN books b ON b.id = bc.book_id
@@ -315,7 +316,7 @@ async def circulation_options(pool: asyncpg.Pool) -> dict:
             ORDER BY b.title, bc.inventory_number
             """
         )
-    return {"readers": [dict(row) for row in readers],
+    return {"readers": [{k: v for k, v in row.items() if k != "email" or include_email} for row in readers],
             "copies": [dict(row) for row in copies]}
 
 

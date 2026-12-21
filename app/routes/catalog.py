@@ -3,12 +3,12 @@ from fastapi import APIRouter, Request, HTTPException
 from app.modules.catalog import search_books, get_book, list_available_copies
 from app.routes.auth import require_reader, require_staff
 from app.modules.reservations import reserve_book
-from app.modules.catalog import add_book, update_book
+from app.modules.catalog import MAX_COPIES_PER_OPERATION, add_book, add_copies, staff_book_copy_counts, update_book
 from app.modules.export import create_csv, export_filename
 from app.modules.action_logs import record_action
 from app.modules.catalog import archive_book
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/books", tags=["Каталог"])
 
@@ -18,6 +18,12 @@ class BookCreateRequest(BaseModel):
     author: str
     genre_id: int
     publication_year: int | None = None
+
+    copies_count: int = Field(default=0, ge=0, le=MAX_COPIES_PER_OPERATION, strict=True)
+
+
+class CopiesRequest(BaseModel):
+    count: int = Field(ge=1, le=MAX_COPIES_PER_OPERATION, strict=True)
 
 
 @router.get("")
@@ -88,7 +94,8 @@ async def create_book(
             data.author,
             data.genre_id,
             data.publication_year,
-            actor_id=user.id
+            actor_id=user.id,
+            copies_count=data.copies_count,
         )
 
     except ValueError as e:
@@ -183,6 +190,27 @@ async def export_books(
         raise HTTPException(
             500, "Не удалось сформировать CSV"
         )
+
+@router.get("/copy-counts")
+async def get_staff_copy_counts(request: Request):
+    await require_staff(request)
+    return await staff_book_copy_counts(request.app.state.pool)
+
+
+@router.post("/{book_id}/copies", status_code=201)
+async def add_book_copies(request: Request, book_id: int, data: CopiesRequest):
+    staff = await require_staff(request)
+    pool = request.app.state.pool
+    try:
+        return await add_copies(pool, book_id, data.count, staff.id)
+    except ValueError as exc:
+        await record_action(
+            pool, action="create_copies", entity_type="book",
+            entity_id=book_id if 0 < book_id <= 2147483647 else None,
+            user_id=staff.id, result="failure", details=str(exc),
+        )
+        raise HTTPException(400, detail=str(exc)) from exc
+
 
 @router.get("/{book_id}")
 async def get_book_by_id(request: Request, book_id: int):
