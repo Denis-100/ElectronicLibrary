@@ -8,6 +8,23 @@
     let visibleBooks=[], bulkSnapshot=[], bulkAction=null, bulkPending=false
     const bulkHint="Можно выбрать до 100 книг из показанных."
 
+    const staffPanel=$("staffPanel")
+    const sectionButtons=Array.from(staffPanel.querySelectorAll("[data-mobile-section-choice]"))
+    for(const button of sectionButtons){
+        button.addEventListener("click",()=>{
+            const section=button.dataset.mobileSectionChoice
+            if(section===staffPanel.dataset.mobileSection)return
+            staffPanel.dataset.mobileSection=section
+            for(const candidate of sectionButtons){
+                candidate.setAttribute("aria-pressed",String(candidate===button))
+            }
+            // Leave focus on the control; return from a long scrolled list
+            // to the start of the selected section rather than its old offset.
+            if(staffPanel.getBoundingClientRect().top<0)staffPanel.scrollIntoView({block:"start",behavior:"instant"})
+        })
+    }
+
+
     function renderSelection(note=bulkHint){
         $("bulkCount").textContent="Выбрано: "+selection.size
         $("bulkActions").hidden=!selection.size
@@ -184,7 +201,29 @@
     function renderReaders(){
         const found=readers.filter(r=>matches(`${r.full_name} ${r.email} ${r.id}`,$("issueReaderSearch").value))
         selectOptions($("issueReader"),found,r=>`${r.full_name} · ${r.email} · №${r.id}`, found.length?"Выберите читателя":"Читатели не найдены")
+        renderReservedCopies()
         renderCopies()
+    }
+    function renderReservedCopies(){
+        const reader=Number($("issueReader").value)
+        const reserved=reader?copies.filter(copy=>copy.reserved_for===reader):[]
+        $("issueReservations").hidden=!reader
+        $("issueReservationsEmpty").hidden=Boolean(reserved.length)
+        $("issueReservationList").replaceChildren(...reserved.map(copy=>{
+            const item=node("li"), button=node("button",undefined,"button button--quiet staff-reservation-pick")
+            button.type="button"
+            button.append(node("strong",copy.title),node("small",copy.inventory_number,"muted"))
+            button.addEventListener("click",()=>{
+                if(Number($("issueReader").value)!==reader)return
+                $("issueCopySearch").value=""
+                renderCopies()
+                $("issueCopy").value=String(copy.id)
+                updateIssueSubmit()
+                $("issueCopy").focus()
+            })
+            item.append(button)
+            return item
+        }))
     }
     function renderCopies(){
         const reader=Number($("issueReader").value)
@@ -202,7 +241,7 @@
         number.hidden=!selected
         $("issueForm").querySelector("button[type=submit]").disabled=!$("issueReader").value||!selected
     }
-    $("issueReader").addEventListener("change",()=>{$("issueCopy").value="";renderCopies()})
+    $("issueReader").addEventListener("change",()=>{$("issueCopy").value="";renderReservedCopies();renderCopies()})
     $("issueCopy").addEventListener("change",updateIssueSubmit)
     $("issueReaderSearch").addEventListener("input",renderReaders)
     $("issueCopySearch").addEventListener("input",renderCopies)

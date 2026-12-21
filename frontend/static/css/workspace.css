@@ -60,6 +60,12 @@
 .staff-issue-form, .staff-book-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; align-items: end; }
 .staff-issue-form .button { grid-column: 1 / -1; justify-self: start; }
 .staff-selected-copy { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.staff-reservations { grid-column: 1 / -1; padding: .65rem; background: var(--workspace-tint); border-radius: 9px; }
+.staff-reservations h3 { margin: 0 0 .4rem; font-size: .9rem; }
+.staff-reservations p { margin: 0; }
+.staff-reservations ul { padding: 0; margin: 0; list-style: none; display: grid; gap: .3rem; }
+.staff-reservation-pick.button { display: grid; width: 100%; gap: .1rem; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+
 .staff-fund-actions, .book-import-actions { flex-wrap: wrap; }
 .staff-bulk { display: grid; gap: .45rem; }
 .staff-bulk-actions { flex-wrap: wrap; justify-content: flex-start; }
@@ -119,6 +125,22 @@
 .chart__color { flex-shrink: 0; }
 .chart-legend-values { flex: none; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chart-empty { display: block; color: var(--muted); background: var(--workspace-tint); padding: .75rem; border-radius: 7px; }
+/* Narrow workstations keep one task visible; wide workstations retain both columns. */
+.staff-mobile-switch { display: none; }
+@media (width < 1100px) {
+    .staff-mobile-switch {
+        position: sticky; inset-block-start: env(safe-area-inset-top, 0px); z-index: 2;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem;
+        margin-block-end: .75rem; padding: .3rem; background: var(--workspace-panel);
+        border: 1px solid var(--workspace-border); border-radius: 12px;
+    }
+    .staff-mobile-switch .button { min-width: 0; min-height: 44px; padding: .35rem .25rem; line-height: 1.15; white-space: normal; }
+    .staff-mobile-switch .button[aria-pressed="true"] { color: var(--surface); background: var(--brand-dark); border-color: var(--brand-dark); }
+    #staffPanel:not([data-mobile-section="fund"]) .staff-fund,
+    #staffPanel[data-mobile-section="fund"] .staff-service,
+    #staffPanel[data-mobile-section="active"] .staff-issue,
+    #staffPanel[data-mobile-section="issue"] .staff-returns { display: none; }
+}
 @media (min-width: 1100px) {
     .staff-desk { grid-template-columns: minmax(0, 1.8fr) minmax(275px, 1fr); }
     .staff-issue-form { grid-template-columns: minmax(0, 1fr); }

@@ -2,9 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Рабочее место — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css?v=043d2f8101d3">
-<link rel="stylesheet" href="/static/css/workspace.css?v=043d2f8101d3">
-<script src="/static/js/shell.js?v=043d2f8101d3" defer></script><script src="/static/js/staff.js?v=043d2f8101d3" defer></script><script src="/static/js/book-import.js?v=043d2f8101d3" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=477bafcceb02">
+<link rel="stylesheet" href="/static/css/workspace.css?v=477bafcceb02">
+<script src="/static/js/shell.js?v=477bafcceb02" defer></script><script src="/static/js/staff.js?v=477bafcceb02" defer></script><script src="/static/js/book-import.js?v=477bafcceb02" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -23,7 +23,12 @@
     <div><p class="eyebrow">Работа с фондом</p><h1>Рабочее место библиотекаря</h1><p class="work-lead">Книги фонда, новая выдача и возвраты в одном разделе.</p></div>
   </div>
   <p id="staffMessage" class="notice" role="status"></p>
-  <div id="staffPanel" hidden>
+  <div id="staffPanel" data-mobile-section="issue" hidden>
+    <div class="staff-mobile-switch" role="group" aria-label="Разделы рабочего места">
+      <button type="button" class="button button--quiet" data-mobile-section-choice="issue" aria-controls="circulation" aria-pressed="true">Выдача</button>
+      <button type="button" class="button button--quiet" data-mobile-section-choice="active" aria-controls="staffReturns" aria-pressed="false">Активные выдачи</button>
+      <button type="button" class="button button--quiet" data-mobile-section-choice="fund" aria-controls="bookFund" aria-pressed="false">Фонд</button>
+    </div>
     <div class="staff-desk">
       <section id="bookFund" class="work-card staff-fund" aria-labelledby="staffFundHeading">
         <header class="work-card-head">
@@ -56,6 +61,11 @@
           <form id="issueForm" class="staff-issue-form">
             <label>Найти читателя<input id="issueReaderSearch" type="search" placeholder="Имя, email или номер"></label>
             <label>Читатель<select id="issueReader" required><option value="">Выберите читателя</option></select></label>
+            <section id="issueReservations" class="staff-reservations" aria-labelledby="issueReservationsHeading" hidden>
+              <h3 id="issueReservationsHeading">Резервы читателя</h3>
+              <p id="issueReservationsEmpty" class="muted" hidden>Активных резервов нет.</p>
+              <ul id="issueReservationList"></ul>
+            </section>
             <label>Найти экземпляр<input id="issueCopySearch" type="search" placeholder="Название, автор или номер"></label>
             <label>Экземпляр<select id="issueCopy" required><option value="">Выберите экземпляр</option></select></label>
             <output id="selectedCopyNumber" for="issueCopy" class="muted staff-selected-copy" aria-live="polite" hidden></output>
@@ -63,7 +73,7 @@
           </form>
           <p id="circulationMessage" class="notice" role="status"></p>
         </section>
-        <section class="work-card staff-returns" aria-labelledby="activeIssuesHeading">
+        <section class="work-card staff-returns" id="staffReturns" aria-labelledby="activeIssuesHeading">
           <header class="work-card-head"><div><h2 id="activeIssuesHeading">Активные выдачи</h2><p class="muted">Действующие экземпляры и сроки возврата.</p></div><output id="activeIssueCount" class="work-counter" aria-label="Число активных выдач"></output></header>
           <div id="activeIssues" class="records"></div>
           <p id="returnMessage" class="notice" role="status"></p>

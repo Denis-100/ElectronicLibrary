@@ -52,6 +52,25 @@ with (OUT/'app.log').open('wb') as log:
                         if route in allowed:
                             expect(page.locator(panel)).to_be_visible()
                         else: expect(page.locator(panel)).to_be_hidden()
+                        if route == "/staff" and route in allowed:
+                            switch = page.locator(".staff-mobile-switch")
+                            if width < 1100:
+                                expect(page.locator("#circulation")).to_be_visible()
+                                expect(page.locator("#bookFund")).to_be_hidden()
+                                expect(page.locator("#staffReturns")).to_be_hidden()
+                                switch.get_by_role("button", name="Фонд").click()
+                                expect(page.locator("#staffBooks tr").first).to_be_visible()
+                                page.evaluate("window.scrollTo(0, 1000)")
+                                assert page.evaluate("window.scrollY") > 500
+                                assert switch.bounding_box()["y"] < 100
+                                switch.get_by_role("button", name="Активные выдачи").click()
+                                expect(page.locator("#staffReturns")).to_be_visible()
+                                expect(page.locator("#bookFund")).to_be_hidden()
+                            else:
+                                expect(switch).to_be_hidden()
+                                expect(page.locator("#bookFund")).to_be_visible()
+                                expect(page.locator("#circulation")).to_be_visible()
+                                expect(page.locator("#staffReturns")).to_be_visible()
                         dims=page.evaluate('''() => ({view:innerWidth, body:document.documentElement.scrollWidth})''')
                         assert dims['body']<=dims['view'],(role,width,route,dims)
                         assert not errors and not broken_assets,(role,width,route,errors,broken_assets)
@@ -60,6 +79,9 @@ with (OUT/'app.log').open('wb') as log:
                     print(f'PASS {role} {width}px: 7 routes, navigation, permissions, no overflow or JS/asset errors',flush=True)
                 if role=='librarian':
                     page.goto(ORIGIN+'/staff',wait_until='networkidle')
+                    switch=page.locator(".staff-mobile-switch")
+                    if switch.is_visible():
+                        switch.get_by_role("button",name="Фонд").click()
                     expect(page.locator('#staffBooks').get_by_text('Братство кольца')).to_be_visible()
                     page.locator('#staffSearch').fill('Лунный камень')
                     expect(page.locator('#staffBooks').get_by_text('Лунный камень')).to_be_visible()
