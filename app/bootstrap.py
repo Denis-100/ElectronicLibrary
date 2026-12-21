@@ -3,6 +3,7 @@
 import asyncio
 import os
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import asyncpg
@@ -131,67 +132,93 @@ async def prepare_release_defaults(conn) -> None:
         )
 
 
+async def _prepare_schema(pool, mode: str, name: str) -> None:
+    async with pool.acquire() as conn:
+        # Защита при запуске нескольких процессов одновременно.
+        await conn.execute("SELECT pg_advisory_lock($1::bigint)", BOOTSTRAP_LOCK)
+        try:
+            rows = await conn.fetch(
+                "SELECT tablename FROM pg_catalog.pg_tables "
+                "WHERE schemaname = current_schema()"
+            )
+            existing_tables = {row["tablename"] for row in rows}
+
+            if not existing_tables:
+                await conn.execute(
+                    (SQL_DIR / "schema.sql").read_text(encoding="utf-8")
+                )
+            elif not CORE_TABLES.issubset(existing_tables):
+                missing = ", ".join(sorted(CORE_TABLES - existing_tables))
+                raise RuntimeError(
+                    f"БД '{name}' уже существует, но схема неполная "
+                    f"(нет: {missing}). Проверьте SQL-миграции вручную: "
+                    "существующие данные не изменены."
+                )
+
+            elif "notifications" not in existing_tables:
+                await conn.execute(
+                    (SQL_DIR / NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
+                )
+
+            if mode == "demo":
+                await conn.execute(
+                    "CREATE TABLE IF NOT EXISTS demo_bootstrap ("
+                    "name TEXT PRIMARY KEY, "
+                    "applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
+                )
+                seeded = await conn.fetchval(
+                    "SELECT EXISTS (SELECT 1 FROM demo_bootstrap "
+                    "WHERE name = 'initial_data_v1')"
+                )
+                if not seeded:
+                    for filename in DEMO_SEEDS:
+                        await conn.execute(
+                            (SQL_DIR / filename).read_text(encoding="utf-8")
+                        )
+                    await conn.execute(
+                        "INSERT INTO demo_bootstrap (name) "
+                        "VALUES ('initial_data_v1')"
+                    )
+            else:
+                await prepare_release_defaults(conn)
+        finally:
+            await conn.execute(
+                "SELECT pg_advisory_unlock($1::bigint)", BOOTSTRAP_LOCK
+            )
+
+
 async def prepare_database() -> tuple[asyncpg.Pool, str, str]:
-    """Вернуть (pool, mode, database_name), не меняя существующие данные."""
+    """Prepare a pool for scripts and database checks."""
     mode = get_app_mode()
     name = get_target_database(mode)
     pool = await open_or_create_database(name)
-
     try:
-        async with pool.acquire() as conn:
-            # Защита при запуске нескольких процессов одновременно.
-            await conn.execute("SELECT pg_advisory_lock($1::bigint)", BOOTSTRAP_LOCK)
-            try:
-                rows = await conn.fetch(
-                    "SELECT tablename FROM pg_catalog.pg_tables "
-                    "WHERE schemaname = current_schema()"
-                )
-                existing_tables = {row["tablename"] for row in rows}
-
-                if not existing_tables:
-                    await conn.execute(
-                        (SQL_DIR / "schema.sql").read_text(encoding="utf-8")
-                    )
-                elif not CORE_TABLES.issubset(existing_tables):
-                    missing = ", ".join(sorted(CORE_TABLES - existing_tables))
-                    raise RuntimeError(
-                        f"БД '{name}' уже существует, но схема неполная "
-                        f"(нет: {missing}). Проверьте SQL-миграции вручную: "
-                        "существующие данные не изменены."
-                    )
-
-                elif "notifications" not in existing_tables:
-                    await conn.execute(
-                        (SQL_DIR / NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
-                    )
-
-                if mode == "demo":
-                    await conn.execute(
-                        "CREATE TABLE IF NOT EXISTS demo_bootstrap ("
-                        "name TEXT PRIMARY KEY, "
-                        "applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
-                    )
-                    seeded = await conn.fetchval(
-                        "SELECT EXISTS (SELECT 1 FROM demo_bootstrap "
-                        "WHERE name = 'initial_data_v1')"
-                    )
-                    if not seeded:
-                        for filename in DEMO_SEEDS:
-                            await conn.execute(
-                                (SQL_DIR / filename).read_text(encoding="utf-8")
-                            )
-                        await conn.execute(
-                            "INSERT INTO demo_bootstrap (name) "
-                            "VALUES ('initial_data_v1')"
-                        )
-                else:
-                    await prepare_release_defaults(conn)
-            finally:
-                await conn.execute(
-                    "SELECT pg_advisory_unlock($1::bigint)", BOOTSTRAP_LOCK
-                )
+        await _prepare_schema(pool, mode, name)
     except BaseException:
         await pool.close()
         raise
-
     return pool, mode, name
+
+
+@asynccontextmanager
+async def application_database(on_guard_loss=None):
+    """Keep a database-specific instance guard for the web process lifetime."""
+    mode = get_app_mode()
+    name = get_target_database(mode)
+    pool = await open_or_create_database(name)
+    try:
+        async with pool.acquire() as guard:
+            locked = await guard.fetchval("SELECT pg_try_advisory_lock(1280197202, 20)")
+            if not locked:
+                raise RuntimeError(f"База '{name}' уже обслуживается другим процессом приложения.")
+            if on_guard_loss is not None:
+                guard.add_termination_listener(on_guard_loss)
+            try:
+                # A second web server may not initialize schema or serve writes.
+                await _prepare_schema(pool, mode, name)
+                yield pool, mode, name
+            finally:
+                if not guard.is_closed():
+                    await guard.execute("SELECT pg_advisory_unlock(1280197202, 20)")
+    finally:
+        await pool.close()

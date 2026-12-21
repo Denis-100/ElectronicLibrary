@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Резервные копии — Электронная библиотека</title>
+<link rel="stylesheet" href="/static/css/style.css?v=fa46095201cb">
+<link rel="stylesheet" href="/static/css/workspace.css?v=fa46095201cb">
+<script src="/static/js/shell.js?v=fa46095201cb" defer></script><script src="/static/js/backups.js?v=fa46095201cb" defer></script></head>
+<body>
+<a class="skip-link" href="#main">К содержанию</a>
+<div class="app-layout">
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Читальный зал<small>Электронная библиотека</small></span></a>
+<nav class="nav" aria-label="Основная навигация"><a href="/" class="nav-link"  ><span class="nav-icon" aria-hidden="true">▤</span>Каталог</a><a href="/profile" class="nav-link" data-member hidden ><span class="nav-icon" aria-hidden="true">◉</span>Личный кабинет</a><a href="/staff" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▣</span>Рабочее место</a><a href="/analytics" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">▥</span>Аналитика</a><a href="/logs" class="nav-link" data-staff hidden ><span class="nav-icon" aria-hidden="true">☷</span>Журнал действий</a><a href="/users" class="nav-link" data-admin hidden><span class="nav-icon" aria-hidden="true">☷</span>Пользователи</a><a href="/backups" class="nav-link" data-admin hidden aria-current="page"><span class="nav-icon" aria-hidden="true">▥</span>Резервные копии</a></nav>
+<div class="sidebar-foot">Электронная библиотека · 2026</div>
+</aside>
+<div class="workspace">
+<header class="topbar"><span class="topbar-title">Резервные копии</span>
+<div class="account-area"><div id="accountStatus" class="identity" hidden><span class="avatar" id="accountAvatar" aria-hidden="true"></span><span class="identity-text"><strong id="accountName"></strong><small id="accountRole"></small></span></div>
+<button type="button" class="button button--primary" id="signIn">Войти</button><button type="button" class="button button--quiet" id="signOut" hidden>Выйти</button></div></header>
+<p id="shellMessage" class="notice shell-message" role="status"></p>
+<main id="main" class="main">
+  <div class="page-heading"><p class="eyebrow">Администрирование</p><h1>Резервные копии</h1><p>Создавайте копии данных библиотеки, проверяйте их и восстанавливайте данные при необходимости.</p></div>
+  <p id="backupsMessage" class="notice" role="status"></p>
+  <section id="backupsPanel" class="work-card" aria-labelledby="backupsHeading" hidden>
+    <header class="work-card-head">
+      <div><h2 id="backupsHeading">Копии текущей базы</h2><p class="muted">Копии демо и рабочей базы хранятся отдельно.</p></div>
+      <button id="createBackup" class="button button--primary" type="button" disabled>Создать копию</button>
+    </header>
+    <p id="backupsEmpty" class="muted" hidden>Резервных копий пока нет.</p>
+    <div id="backupList" class="table-wrap responsive-table backups-table" hidden>
+      <table>
+        <thead><tr><th scope="col">Дата создания</th><th scope="col">Размер</th><th scope="col">Состояние</th><th scope="col">Действия</th></tr></thead>
+        <tbody id="backupRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div></div>
+<dialog id="backupRestoreDialog" class="dialog" aria-labelledby="backupRestoreTitle" aria-describedby="backupRestoreSelection backupRestoreConsequences">
+  <div class="dialog-head"><h2 id="backupRestoreTitle">Восстановление данных</h2><button id="closeBackupRestore" class="button button--quiet" type="button" aria-label="Закрыть" autofocus>×</button></div>
+  <p id="backupRestoreSelection" class="muted"></p>
+  <div id="backupRestoreConfirmation" class="stack">
+    <p id="backupRestoreConsequences">Текущие данные будут заменены данными из этой копии. Изменения после её создания не попадут в восстановленную базу. Перед заменой система создаст и проверит страховочную копию. После восстановления всем потребуется войти заново.</p>
+    <button id="confirmBackupRestore" class="button button--danger" type="button">Заменить данные из копии</button>
+  </div>
+  <p id="restoreBackupMessage" class="notice backup-restore-message" role="status"></p>
+  <button id="loginAfterBackupRestore" class="button button--primary" type="button" hidden>Войти снова</button>
+</dialog>
+<dialog id="authDialog" class="dialog" aria-labelledby="authTitle"><div class="dialog-head"><h2 id="authTitle">Вход в библиотеку</h2><button id="closeAuth" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
+<p class="muted" id="authHint">Войдите, чтобы резервировать книги и открыть личный кабинет.</p>
+<form id="authForm" class="stack"><label id="authNameField" hidden>Имя и фамилия<input name="full_name" autocomplete="name" maxlength="150"></label><label>Электронная почта<input type="email" name="email" required maxlength="255" autocomplete="email"></label><label>Пароль<input name="password" type="password" required autocomplete="current-password"></label><p id="authMessage" class="notice" role="status"></p><button id="authSubmit" class="button button--primary" type="submit">Войти</button></form>
+<button id="authToggle" class="button button--text" type="button">Создать аккаунт</button></dialog>
+</body></html>

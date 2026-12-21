@@ -165,3 +165,8 @@
     .staff-book-actions { flex-wrap: wrap !important; }
     .staff-book-controls, .staff-empty-row td { grid-column: 1 / -1; }
 }
+
+.backups-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.backups-table td small { display: block; margin-block-start: .25rem; }
+.backups-actions { flex-wrap: wrap; justify-content: flex-start; }
+.backup-restore-message:not(:empty), #loginAfterBackupRestore { margin-block-start: .75rem; }

@@ -23,7 +23,7 @@ def test_all_pages_revalidate_html_and_reference_one_asset_revision():
     seen_versions = set()
     # TestClient without lifespan: page delivery needs no database.
     client = TestClient(app)
-    for path in ("/", "/profile", "/staff", "/analytics", "/logs", "/users"):
+    for path in ("/", "/profile", "/staff", "/analytics", "/logs", "/users", "/backups"):
         response = client.get(path)
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-cache"

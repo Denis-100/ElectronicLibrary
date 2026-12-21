@@ -230,3 +230,7 @@ __marimo__/
 /storage/covers/*
 !/storage/covers/.gitkeep
 /.dev-sessions/
+# Local archives, private DB credentials and temporary restore data
+/storage/backups/
+*.dump
+*.pgpass
