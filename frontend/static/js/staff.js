@@ -154,7 +154,7 @@
                 await busy(archive,async()=>{try{await api(`/api/books/${book.id}/archive`,{method:"POST"});await loadBooks();await loadCirculation();notice($("staffMessage"),"Книга архивирована.")}
                 catch(error){notice($("staffMessage"),error.message,true)}})
             })
-            actions.append(edit,addCopies,archive);controls.append(actions);tr.append(title,year,controls);return tr
+            actions.append(edit,addCopies,Shelf.button("Файлы и учёт",()=>Shelf.manage(book,reload)),archive);controls.append(actions);tr.append(title,year,controls);return tr
         }))
         if(!filtered.length){const tr=node("tr",undefined,"staff-empty-row"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
         renderSelection(pruned?"Снято с невидимых книг: "+pruned+". "+bulkHint:bulkHint)
@@ -245,34 +245,71 @@
     $("issueCopy").addEventListener("change",updateIssueSubmit)
     $("issueReaderSearch").addEventListener("input",renderReaders)
     $("issueCopySearch").addEventListener("input",renderCopies)
+    const reload=()=>Promise.all([loadBooks(),loadCirculation()])
+    const fundTools=node("div",undefined,"shelf-tools")
+    $("bookFund").querySelector("header").after(fundTools)
+    fundTools.append(Shelf.button("Архив",()=>Shelf.archive(reload)),Shelf.button("Обновить фонд",reload,"text"))
+    const finder=node("input"),mode=node("select"),counter=node("p","","muted")
+    finder.type="search";finder.placeholder="Читатель, книга или номер"
+    mode.add(new Option("Все выдачи","all"));mode.add(new Option("Просроченные","late"))
+    mode.setAttribute("aria-label","Состояние выдачи")
+    const bar=node("div",undefined,"shelf-tools"),pages=node("div",undefined,"shelf-tools")
+    bar.append(finder,mode,Shelf.button("Обновить",loadCirculation,"text"))
+    $("activeIssues").before(bar,counter,pages)
+    const issueTools=node("div",undefined,"shelf-tools")
+    $("issueForm").before(issueTools)
+    issueTools.append(Shelf.button("Все резервы",async()=>{
+        await loadCirculation()
+        Shelf.reservations(copies,readers,c=>{
+            $("issueReaderSearch").value="";renderReaders()
+            $("issueReader").value=c.reserved_for;renderReservedCopies()
+            $("issueCopySearch").value="";renderCopies();$("issueCopy").value=c.id;updateIssueSubmit()
+        })
+    }),Shelf.button("Обновить",loadCirculation,"text"))
+    let current=[]
+    function filterLoans(){
+        const late=current.filter(l=>l.late)
+        counter.textContent="Просрочено: "+late.length+" · Должников: "+new Set(late.map(l=>l.reader_id)).size
+        const rows=(mode.value==="late"?late:current).filter(l=>matches([l.full_name,l.title,l.inventory_number,l.reader_id].join(" "),finder.value))
+        Shelf.pager(pages,rows,renderLoans,12)
+    }
+    finder.oninput=mode.onchange=filterLoans
     async function loadCirculation(){
         try{
             const [options,loans]=await Promise.all([api("/api/loans/options?include_email=true"),api("/api/loans/active")])
             readers=options.readers;copies=options.copies;renderReaders()
             $("activeIssueCount").textContent=String(loans.length)
+            current=loans;filterLoans()
+        }catch(error){notice($("circulationMessage"),error.message,true)}
+    }
+    function renderLoans(loans){
             $("activeIssues").replaceChildren(...loans.map(l=>{
                 const record=node("article",undefined,"record"),text=node("div"),button=node("button","Принять возврат","button button--primary")
                 text.append(node("h3",l.title),node("p",`${l.full_name} · ${l.inventory_number}`),node("p",`Срок возврата: ${l.due_date}`,"staff-loan-due"))
+                if(l.late)text.append(status("Просрочка: "+l.late+" дн.","bad"))
                 button.type="button";button.addEventListener("click",async()=>{
                     if(!confirm(`Принять возврат «${l.title}»?`))return
                     await busy(button,async()=>{try{await api(`/api/loans/${l.id}/return`,{method:"POST"});await Promise.all([loadBooks(),loadCirculation()]);notice($("returnMessage"),"Возврат оформлен.")}
                     catch(error){notice($("returnMessage"),error.message,true)}})
                 });record.append(text,button);return record
             }))
-            if(!loans.length)$("activeIssues").append(node("p","Активных выдач нет.","muted"))
-        }catch(error){notice($("circulationMessage"),error.message,true)}
+            if(!loans.length)$("activeIssues").append(node("p",current.length?"Выдачи не найдены.":"Активных выдач нет.","muted"))
     }
     $("issueForm").addEventListener("submit",async e=>{
         e.preventDefault()
         if (!$("issueReader").value||!$("issueCopy").value)return
+        const selected=copies.find(c=>c.id===Number($("issueCopy").value))
+        const other=copies.find(c=>c.book_id===selected?.book_id&&c.id!==selected.id&&c.reserved_for===Number($("issueReader").value))
+        if(other&&!confirm("Зарезервирован "+other.inventory_number+". Выдать "+selected.inventory_number+" и освободить прежний экземпляр?"))return
         await busy(e.currentTarget.querySelector("button[type=submit]"),async()=>{try{
-            await api("/api/loans",{method:"POST",body:{user_id:Number($("issueReader").value),copy_id:Number($("issueCopy").value)}})
+            await api("/api/loans",{method:"POST",body:{replace_reservation:other?.reservation_id,user_id:Number($("issueReader").value),copy_id:Number($("issueCopy").value)}})
             await Promise.all([loadBooks(),loadCirculation()]);notice($("circulationMessage"),"Выдача оформлена.")
         }catch(error){await loadCirculation();notice($("circulationMessage"),error.message,true)}})
         updateIssueSubmit()
     })
     ;(async()=>{const user=await ready;if(!["librarian","admin"].includes(user?.role)){deny($("staffMessage"),user);return}
         $("staffPanel").hidden=false
+        if(user.role==="admin")fundTools.append(Shelf.button("Жанры",Shelf.genres))
         try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt);bulkGenre.append(opt.cloneNode(true))}}catch(error){notice($("staffMessage"),error.message,true)}
         await Promise.all([loadBooks(),loadCirculation()])
     })()

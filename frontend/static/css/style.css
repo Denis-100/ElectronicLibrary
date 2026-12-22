@@ -238,3 +238,19 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
     .catalog-search__heading .button--text { padding: 0; }
     .profile-banner > .button { margin-left: 0; }
 }
+
+/* Карточка книги и действия с фондом */
+dialog.shelf { width:min(580px,94vw); max-height:88dvh; overflow:auto; overflow-wrap:anywhere; }
+.shelf .dialog-head { align-items:flex-start; }
+.shelf .dialog-head h2 { min-width:0; font: bold 1.4rem Georgia,serif; }
+.shelf .stack,.shelf .stack>* { min-width:0; max-width:100%; }
+.shelf textarea { resize:vertical; min-height:110px; width:100%; font:inherit; border:1px solid var(--line); padding:12px; border-radius:12px; color:var(--ink); }
+.shelf-row,.shelf-info,.shelf-tools { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.shelf-row { border-top:1px solid var(--line); padding-top:12px; }
+.shelf-row>span,.shelf-row>input,.shelf-info strong { flex:1 1 155px; min-width:0; }
+.shelf-info img { max-width:110px; border-radius:6px; box-shadow:var(--shadow); }
+.shelf-text { white-space:pre-wrap; }
+.shelf-tools { margin:10px 0; scroll-margin-top:100px; }
+.shelf-tools input,.shelf-tools select { flex:1 1 145px; min-width:0; }
+.book-card__cover.photo { padding:0; object-fit:cover; }
+.book-card__body .button { justify-self:start; padding:0; min-height:32px; text-align:left; }

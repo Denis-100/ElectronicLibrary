@@ -43,6 +43,15 @@ async def my_notifications(
 ):
     user = await get_current_user(request)
     response.headers["Cache-Control"] = "no-store"
+    await request.app.state.pool.execute("""
+        INSERT INTO notifications(user_id,kind,entity_id,book_title)
+        SELECT l.user_id, CASE WHEN l.due_date < d THEN 'overdue' ELSE 'due_soon' END,
+               l.id,b.title FROM loans l JOIN book_copies c ON c.id=l.copy_id
+        JOIN books b ON b.id=c.book_id
+        CROSS JOIN (SELECT (now() AT TIME ZONE 'Europe/Moscow')::date d) t
+        WHERE l.user_id=$1 AND l.returned_at IS NULL AND l.due_date<=d+1
+        ON CONFLICT DO NOTHING
+    """,user.id)
     return await list_notifications(request.app.state.pool, user.id, limit, before_id)
 
 

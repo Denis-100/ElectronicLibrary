@@ -22,7 +22,10 @@
         }
         return p
     }
-    function card(book,signal) {
+    const tools=node("div",undefined,"shelf-tools"),pages=node("div",undefined,"shelf-tools")
+    list.before(tools,pages)
+    let favorites=false
+    function card(book,signal,info) {
         const card = node("article",undefined,"book-card")
         const art = node("div",undefined,"book-card__art")
         const [color,background] = palettes[book.genre_id % palettes.length] ?? palettes[0]
@@ -31,7 +34,11 @@
         art.setAttribute("aria-hidden","true")
         const cover = node("div",undefined,"book-card__cover")
         cover.append(node("span",book.author,"book-card__cover-author"),node("span",book.title,"book-card__cover-title"))
-        art.append(cover)
+        if(info.cover){
+            const image=node("img",undefined,"book-card__cover photo")
+            image.alt="";image.src="/api/library/files/"+book.id+"/cover";image.loading="lazy"
+            art.append(image)
+        }else art.append(cover)
 
         const title = node("h3",book.title,"book-card__title")
         title.id = `book-title-${book.id}`
@@ -40,6 +47,8 @@
         body.append(node("p",[genres.get(book.genre_id),book.publication_year].filter(Boolean).join(" · "),"book-card__meta"),
                     title,node("p",book.author,"book-card__author"))
 
+        body.append(node("small",[info.favorite?"♥ В избранном":"",info.score?"★ "+info.score+" ("+info.votes+")":"",info.pdf?"PDF":""].filter(Boolean).join(" · "),"muted"),
+            Shelf.button("Подробнее и отзывы",()=>Shelf.details(book,info,user,load),"text"))
         const actions = node("footer",undefined,"book-card__actions")
         const canReserve = !user || user.role === "reader"
         actions.classList.toggle("book-card__actions--readonly",!canReserve)
@@ -60,10 +69,10 @@
             button.textContent = actionLabel
             button.disabled = !enabled
         }
-        async function refresh() {
+        async function refresh(initial) {
             button.disabled = true
             try {
-                const data = await api(`/api/books/${book.id}/availability`,{signal})
+                const data = initial || await api(`/api/books/${book.id}/availability`,{signal})
                 if(signal.aborted) return
                 const count = data?.available_count
                 if (!Number.isSafeInteger(count) || count < 0) throw new Error("Наличие не подтверждено")
@@ -90,7 +99,7 @@
             await refresh()
         })
         card.append(art,body,actions)
-        refresh()
+        refresh(info)
         return card
     }
     async function load() {
@@ -101,9 +110,11 @@
         const signal = controller.signal
         notice($("message"),"Загрузка каталога…")
         try{
-            const books = await api("/api/books?"+filters(),{signal})
+            const [all,stats]=await Promise.all([api("/api/books?"+filters(),{signal}),api("/api/library/summary",{signal})])
+            const index=new Map(stats.map(i=>[i.id,i]))
+            const books=all.filter(b=>index.has(b.id)&&(!favorites||index.get(b.id).favorite))
             if(signal.aborted)return
-            list.replaceChildren(...books.map(b=>card(b,signal)))
+            Shelf.pager(pages,books,part=>list.replaceChildren(...part.map(b=>card(b,signal,index.get(b.id)))))
             notice($("message"),`Найдено книг: ${books.length}`)
             if(!books.length) list.append(node("p","Ничего не найдено. Попробуйте изменить фильтры или очистить поиск.","empty-panel book-grid__empty"))
         }catch(error){if(!signal.aborted){list.replaceChildren();notice($("message"),error.message,true)}}
@@ -112,10 +123,20 @@
     form.addEventListener("submit",e=>{e.preventDefault();load()})
     $("search").addEventListener("input",schedule);$("yearFilter").addEventListener("input",schedule)
     for(const id of ["genreFilter","availabilityFilter","sortBy","sortOrder"]) $(id).addEventListener("change",load)
-    $("resetFilters").addEventListener("click",()=>{form.reset();load()})
+    $("resetFilters").addEventListener("click",()=>{form.reset();if(favorites)tools.firstChild.click();else load()})
     $("exportAll").addEventListener("click",()=>downloadCsv("/api/books/export",$("exportMessage")))
     $("exportFiltered").addEventListener("click",()=>{if(form.reportValidity())downloadCsv("/api/books/export?"+filters(),$("exportMessage"))})
-    ;(async()=>{user=await ready;try{
+    ;(async()=>{user=await ready
+        if(user?.role==="reader"){
+            const toggle=Shelf.button("♡ Избранное",()=>{
+                favorites=!favorites
+                toggle.textContent=favorites?"♥ Показать все книги":"♡ Избранное"
+                return load()
+            })
+            tools.append(toggle)
+        }
+        tools.append(Shelf.button("Обновить",load,"text"))
+        try{
         const result=await api("/api/books/genres")
         genres=new Map(result.map(g=>[g.id,g.name]))
         for(const g of result){const opt=node("option",g.name);opt.value=g.id;$("genreFilter").append(opt)}

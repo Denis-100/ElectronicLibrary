@@ -6,3 +6,6 @@ pwdlib[argon2]
 pytest
 python-dotenv
 httpx
+
+pypdf>=6.10
+Pillow>=12

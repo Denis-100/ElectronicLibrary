@@ -37,7 +37,19 @@
             }
             for(const l of loans){
                 const target=l.returned_at?$("history"):$("activeLoans")
-                target.append(record(l,`Выдача №${l.id} · срок возврата ${l.due_date}${l.returned_at?" · возвращена "+time(l.returned_at):""}`,status(l.returned_at?"Возвращена":l.overdue_days?`Просрочка: ${l.overdue_days} дн.`:"На руках",!l.returned_at&&l.overdue_days?"bad":l.returned_at?"":"good")))
+                let renew
+                if(!l.returned_at&&!l.renewed&&!l.overdue_days&&user.role==="reader"){
+                    renew=node("button","Продлить на 14 дней","button button--quiet")
+                    renew.onclick=()=>busy(renew,async()=>{
+                        if(!confirm("Продлить выдачу один раз на 14 дней?"))return
+                        try{
+                            await api("/api/library/renew/"+l.id,{method:"POST"})
+                            await loadHistory()
+                            window.dispatchEvent(new Event("library:notification"))
+                        }catch(e){notice($("historyMessage"),e.message,true)}
+                    })
+                }
+                target.append(record(l,`Выдача №${l.id} · срок возврата ${l.due_date}${l.returned_at?" · возвращена "+time(l.returned_at):""}`,status(l.returned_at?"Возвращена":l.overdue_days?`Просрочка: ${l.overdue_days} дн.`:"На руках",!l.returned_at&&l.overdue_days?"bad":l.returned_at?"":"good"),renew))
             }
             if(!active.length)empty($("activeReservations"),"Активных резервов нет. Зарезервируйте доступную книгу в каталоге.")
             if(!issued.length)empty($("activeLoans"),"Сейчас у вас нет книг на руках.")

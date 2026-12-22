@@ -23,7 +23,7 @@ from app.database import connection_settings
 BASE_DIR = Path(__file__).resolve().parents[2]
 ID = re.compile(r"[a-f0-9]{32}")
 DB_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
-CORE = {"users", "genres", "books", "book_copies", "reservations", "loans", "action_logs", "notifications"}
+CORE = {"users", "genres", "books", "book_copies", "reservations", "loans", "action_logs", "notifications", "book_files", "reader_books"}
 FORMAT = 1
 TOOL_TIMEOUT = 180
 

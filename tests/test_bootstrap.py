@@ -253,15 +253,19 @@ def test_existing_database_without_maintenance_connect_permission(monkeypatch):
     assert asyncio.run(bootstrap.open_or_create_database("electronic_library")) is target
 
 
-def test_existing_core_schema_adds_only_notifications_once(monkeypatch, tmp_path):
+def test_existing_core_schema_applies_pending_migrations_once(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_MODE", "release")
     monkeypatch.setenv("DB_NAME", "electronic_library")
+    library = (bootstrap.SQL_DIR / "004_library.sql").read_text(encoding="utf-8")
+    (tmp_path / "004_library.sql").write_text(library, encoding="utf-8")
     migration = (bootstrap.SQL_DIR / bootstrap.NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
     (tmp_path / bootstrap.NOTIFICATIONS_MIGRATION).write_text(migration, encoding="utf-8")
     monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
 
     class MigrationConnection(FakeConnection):
         async def execute(self, sql, *args):
+            if sql == library:
+                self.tables.update(bootstrap.LIBRARY_TABLES)
             if sql == migration:
                 self.tables.add("notifications")
             await super().execute(sql, *args)
@@ -278,6 +282,7 @@ def test_existing_core_schema_adds_only_notifications_once(monkeypatch, tmp_path
             pool, _, _ = await bootstrap.prepare_database()
             await pool.close()
         assert conn.commands.count(migration) == 1
+        assert conn.commands.count(library) == 1
         assert conn.tables == bootstrap.REQUIRED_TABLES
 
     asyncio.run(check())

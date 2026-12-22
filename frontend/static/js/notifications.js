@@ -4,6 +4,7 @@
     const endpoint = "/api/me/notifications"
     const names = Object.freeze({
         reservation_created: "Книга зарезервирована",
+        due_soon:"Срок возврата сегодня или завтра", overdue:"Срок возврата истёк", renewed:"Выдача продлена на 14 дней",
         loan_issued: "Книга выдана",
         loan_returned: "Книга возвращена",
     })

@@ -17,7 +17,8 @@ CORE_TABLES = {
     "users", "genres", "books", "book_copies",
     "reservations", "loans", "action_logs",
 }
-REQUIRED_TABLES = CORE_TABLES | {"notifications"}
+LIBRARY_TABLES = {"reader_books", "book_files"}
+REQUIRED_TABLES = CORE_TABLES | {"notifications"} | LIBRARY_TABLES
 NOTIFICATIONS_MIGRATION = "003_notifications.sql"
 DEMO_SEEDS = (
     "seed_demo.sql",
@@ -98,7 +99,8 @@ async def prepare_release_defaults(conn) -> None:
     async with conn.transaction():
         await conn.execute(
             "INSERT INTO genres (name) SELECT candidate.name FROM unnest($1::text[]) candidate(name) "
-            "WHERE NOT EXISTS (SELECT 1 FROM genres WHERE genres.name=candidate.name) "
+            "WHERE NOT EXISTS (SELECT 1 FROM action_logs WHERE action='manage_genre') "
+            "AND NOT EXISTS (SELECT 1 FROM genres WHERE genres.name=candidate.name) "
             "ON CONFLICT (name) DO NOTHING",
             RELEASE_GENRES,
         )
@@ -159,6 +161,9 @@ async def _prepare_schema(pool, mode: str, name: str) -> None:
                 await conn.execute(
                     (SQL_DIR / NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
                 )
+
+            if existing_tables and not LIBRARY_TABLES.issubset(existing_tables):
+                await conn.execute((SQL_DIR / "004_library.sql").read_text(encoding="utf-8"))
 
             if mode == "demo":
                 await conn.execute(

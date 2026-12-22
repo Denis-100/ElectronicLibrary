@@ -5,6 +5,20 @@ const logsBody = document.getElementById("logsBody")
 const logsCount = document.getElementById("logsCount")
 
 const actionNames = {
+    restore_book: "Восстановление книги",
+    archive_copy: "Списание экземпляра",
+    restore_copy: "Восстановление экземпляра",
+    replace_reservation: "Замена экземпляра",
+    renew: "Продление выдачи",
+    manage_genre: "Изменение жанров",
+    review: "Оценка книги",
+    remove_review: "Удаление оценки",
+    upload_pdf: "Загрузка PDF",
+    delete_pdf: "Удаление PDF",
+    upload_cover: "Загрузка обложки",
+    delete_cover: "Удаление обложки",
+    description: "Изменение описания",
+
     login: "Вход",
     logout: "Выход",
     register: "Регистрация",
@@ -27,6 +41,7 @@ const actionNames = {
 }
 
 const entityNames = {
+    genre: "Жанр",
     user: "Пользователь",
     book: "Книга",
     book_copy: "Экземпляр книги",

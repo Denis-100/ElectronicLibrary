@@ -5,7 +5,7 @@ from typing import Literal
 import asyncpg
 
 
-NotificationKind = Literal["reservation_created", "loan_issued", "loan_returned"]
+NotificationKind = Literal["reservation_created", "loan_issued", "loan_returned", "due_soon", "overdue", "renewed"]
 
 
 async def add_notification(

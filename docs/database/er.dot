@@ -31,7 +31,7 @@ digraph ElectronicLibrary {
   loans [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>loans</B></FONT></TD></TR>
   <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="copy" ALIGN="LEFT">FK · copy_id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
-  <TR><TD PORT="staff" ALIGN="LEFT">FK · issued_by</TD></TR><TR><TD ALIGN="LEFT">issued_at, due_date, returned_at</TD></TR></TABLE>>];
+  <TR><TD PORT="staff" ALIGN="LEFT">FK · issued_by</TD></TR><TR><TD ALIGN="LEFT">issued_at, due_date, returned_at, renewed</TD></TR></TABLE>>];
 
   action_logs [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>action_logs</B></FONT></TD></TR>
@@ -43,6 +43,16 @@ digraph ElectronicLibrary {
   <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
   <TR><TD ALIGN="LEFT">UQ · (kind, entity_id)</TD></TR><TR><TD ALIGN="LEFT">book_title, created_at, read_at</TD></TR></TABLE>>];
 
+  book_files [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>book_files</B></FONT></TD></TR>
+  <TR><TD PORT="book">PK, FK · book_id</TD></TR><TR><TD>pdf, cover</TD></TR></TABLE>>];
+  reader_books [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" COLOR="#b6c6b8" BGCOLOR="#ffffff">
+  <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>reader_books</B></FONT></TD></TR>
+  <TR><TD PORT="user">PK, FK · user_id</TD></TR><TR><TD PORT="book">PK, FK · book_id</TD></TR>
+  <TR><TD>favorite, rating, review</TD></TR></TABLE>>];
+  books:id:e -> book_files:book:w [arrowhead=teeodot];
+  books:id:e -> reader_books:book:w;
+  users:id:e -> reader_books:user:w;
   {rank=same; book_copies; users}
   {rank=same; reservations; loans; action_logs; notifications}
   genres:id:e -> books:genre:w;

@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/loans", tags=["Выдачи"])
 
 
 class IssueRequest(BaseModel):
+    replace_reservation: int | None = Field(default=None, gt=0)
     user_id: int = Field(gt=0, le=2147483647)
     copy_id: int = Field(gt=0, le=2147483647)
 
@@ -21,7 +22,7 @@ async def issue(request: Request, data: IssueRequest):
     staff = await require_staff(request)
     try:
         return await issue_book(
-            request.app.state.pool, data.user_id, data.copy_id, staff.id
+            request.app.state.pool, data.user_id, data.copy_id, staff.id, data.replace_reservation
         )
     except ValueError as exc:
         await record_action(

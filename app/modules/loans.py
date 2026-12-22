@@ -5,7 +5,7 @@ from app.modules.action_logs import record_action
 from app.modules.notifications import add_notification
 
 
-async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: int) -> Loan:
+async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: int, replace_reservation: int | None = None) -> Loan:
 
     if user_id <= 0 or copy_id <= 0 or issued_by <= 0:
         raise ValueError("Некорректный ID")
@@ -111,6 +111,18 @@ async def issue_book(pool: asyncpg.Pool, user_id: int, copy_id: int, issued_by: 
                     status,
                     reservation["id"]
                 )
+
+            other = await conn.fetchval("""
+                SELECT r.id FROM reservations r JOIN book_copies c ON c.id=r.copy_id
+                WHERE c.book_id=$1 AND r.user_id=$2 AND r.status='active'
+                  AND r.expires_at>now() AND r.copy_id<>$3 FOR UPDATE OF r
+            """, book["id"], user_id, copy_id)
+            if other != replace_reservation:
+                raise ValueError("Проверьте резерв читателя и подтвердите замену экземпляра")
+            if other:
+                await conn.execute("UPDATE reservations SET status='completed' WHERE id=$1",other)
+                await record_action(conn,"replace_reservation","reservation",other,issued_by,
+                                    new_values={"issued_copy":copy_id})
 
             library_timezone = timezone(timedelta(hours=3))
             due_date = (
@@ -287,7 +299,7 @@ async def list_user_loans(pool: asyncpg.Pool, user_id: int) -> list[dict]:
             "inventory_number": row["inventory_number"],
             "issued_at": loan.issued_at, "due_date": loan.due_date,
             "returned_at": loan.returned_at,
-            "overdue_days": calculate_overdue_days(loan)
+            "renewed": row["renewed"], "overdue_days": calculate_overdue_days(loan)
         })
     return result
 
@@ -303,7 +315,7 @@ async def circulation_options(pool: asyncpg.Pool, *, include_email: bool = False
         copies = await conn.fetch(
             """
             SELECT bc.id, bc.inventory_number, b.title, b.author,
-                   r.user_id AS reserved_for
+                   r.user_id AS reserved_for, r.id AS reservation_id, r.expires_at, b.id AS book_id
             FROM book_copies bc
             JOIN books b ON b.id = bc.book_id
             LEFT JOIN reservations r ON r.copy_id = bc.id
@@ -324,7 +336,8 @@ async def staff_active_loans(pool: asyncpg.Pool) -> list[dict]:
     """Выдачи, которые сотрудник может принять обратно."""
     rows = await pool.fetch(
         """
-        SELECT l.id, l.due_date, b.title, bc.inventory_number, u.full_name
+        SELECT l.id, l.due_date, b.title, bc.inventory_number, u.full_name, u.id AS reader_id,
+            greatest(0,(now() AT TIME ZONE 'Europe/Moscow')::date-l.due_date) AS late
         FROM loans l
         JOIN book_copies bc ON bc.id = l.copy_id
         JOIN books b ON b.id = bc.book_id

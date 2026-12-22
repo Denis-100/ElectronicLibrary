@@ -17,6 +17,7 @@ from app.routes.analytics import router as analytics_router
 from app.routes.action_logs import router as logs_router
 from app.routes.users import router as users_router
 from app.routes.personal import router as personal_router
+from app.routes.library import router as library_router
 from app.routes.loans import router as loans_router
 from app.routes.notifications import router as notifications_router
 
@@ -82,6 +83,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Электронная библиотека", lifespan=lifespan)
 app.add_middleware(DatabaseMaintenanceMiddleware)
+app.include_router(library_router)
 app.include_router(backups_router)
 app.include_router(book_import_router)
 app.include_router(bulk_books_router)

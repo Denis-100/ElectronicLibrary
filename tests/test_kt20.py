@@ -110,7 +110,17 @@ def test_backup_restore_real_data_and_invalidates_sessions(backup_config):
                 inventory = await app.state.pool.fetch(
                     "SELECT inventory_number FROM book_copies WHERE book_id=$1 ORDER BY id", before,
                 )
+                from io import BytesIO
+                from pypdf import PdfWriter
+                writer = PdfWriter()
+                writer.add_blank_page(150, 150)
+                buf = BytesIO()
+                writer.write(buf)
+                pdf = f"/api/library/files/{before}/pdf"
+                assert (await admin.put(pdf, content=buf.getvalue())).is_success
                 original_copy = await make_backup(admin)
+                assert (await admin.delete(pdf)).is_success
+                assert (await reader.get(pdf)).status_code == 404
                 verified = await admin.post(f"{PREFIX}/{original_copy['id']}/verify")
                 assert verified.status_code == 200, verified.text
                 assert verified.json()["backup"]["verified_at"]
@@ -126,6 +136,7 @@ def test_backup_restore_real_data_and_invalidates_sessions(backup_config):
                 assert (await admin.get("/api/health")).json()["database"] is True
                 await login(admin)
                 await login(reader, READER)
+                assert (await reader.get(pdf)).content == buf.getvalue()
                 backups = {r["id"]: r for r in await list_backups(admin)}
                 assert set(backups) == {original_copy["id"], safety_id}
                 assert backups[safety_id]["kind"] == "safety"
