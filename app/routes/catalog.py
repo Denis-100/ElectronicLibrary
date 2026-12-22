@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Request, HTTPException
+import asyncio
+from app.routes.library import validate_file
+from fastapi import File, Form, UploadFile, APIRouter, Request, HTTPException
 
 from app.modules.catalog import search_books, get_book, list_available_copies
 from app.routes.auth import require_reader, require_staff
@@ -80,14 +82,39 @@ async def reserve(request: Request, book_id: int):
 
         raise HTTPException(400, detail=str(e))
 
+@router.post("/with-files", status_code=201)
+async def upload_book(
+    request: Request, metadata: str = Form(), description: str = Form("", max_length=4000),
+    cover: UploadFile | None = File(None), pdf: UploadFile | None = File(None),
+):
+    user = await require_staff(request)
+    try:
+        data = BookCreateRequest.model_validate_json(metadata)
+    except ValueError:
+        raise HTTPException(400, "Проверьте поля книги")
+    files = {}
+    for kind, upload, mb in (("cover", cover, 5), ("pdf", pdf, 25)):
+        if upload is None:
+            continue
+        limit = mb * 1024 * 1024
+        raw = await upload.read(limit + 1)
+        if len(raw) > limit:
+            raise HTTPException(413, f"Размер файла превышает {mb} МБ")
+        files[kind] = await asyncio.to_thread(validate_file, kind, raw)
+    return await save_book(request, data, user, description=description.strip(), **files)
+
+
 @router.post("", status_code=201)
 async def create_book(
     request: Request,
     data: BookCreateRequest
 ):
     user = await require_staff(request)
-    pool = request.app.state.pool
+    return await save_book(request, data, user)
 
+
+async def save_book(request, data, user, **extras):
+    pool = request.app.state.pool
     try:
         return await add_book(
             pool,
@@ -96,7 +123,7 @@ async def create_book(
             data.genre_id,
             data.publication_year,
             actor_id=user.id,
-            copies_count=data.copies_count,
+            copies_count=data.copies_count, **extras,
         )
 
     except ValueError as e:
@@ -133,8 +160,10 @@ async def export_books(
     available: bool | None = None,
     sort_by: str = "title",
     sort_order: str = "asc",
-    pdf_only: bool = False
+    pdf_only: bool = False,
+    favorites: bool = False,
 ):
+    reader = await require_reader(request) if favorites else None
     try:
         books = await search_books(
             request.app.state.pool,
@@ -146,6 +175,12 @@ async def export_books(
             sort_order, pdf_only=pdf_only
         )
 
+        if reader:
+            rows = await request.app.state.pool.fetch(
+                "SELECT book_id FROM reader_books WHERE user_id=$1 AND favorite", reader.id
+            )
+            ids = {row["book_id"] for row in rows}
+            books = [book for book in books if book.id in ids]
         genres = await get_genres(request)
 
         genre_names = {
@@ -173,7 +208,7 @@ async def export_books(
         ]
 
         is_filtered = (
-            pdf_only or bool(query.strip())
+            favorites or pdf_only or bool(query.strip())
             or genre_id is not None
             or publication_year is not None
             or available is not None

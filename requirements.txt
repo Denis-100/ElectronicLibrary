@@ -9,3 +9,4 @@ httpx
 
 pypdf>=6.10
 Pillow>=12
+python-multipart>=0.0.20

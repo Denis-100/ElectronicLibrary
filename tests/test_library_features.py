@@ -111,3 +111,38 @@ def test_genres():
             assert (await a.delete(url + str(genre))).status_code == 409
 
     asyncio.run(scenario())
+
+
+def test_create_with_files_and_private_csv():
+    import json
+
+    async def scenario():
+        async with accounts() as (pool, clients, ids, genre):
+            staff, reader = clients["librarian"], clients["reader"]
+            url = "/api/books/with-files"
+            fields = {"title": "Сборник", "author": "Автор", "genre_id": genre, "copies_count": 0}
+            data = {"metadata": json.dumps(fields), "description": "Рассказы"}
+            files = {"pdf": ("test.pdf", b"broken")}
+            assert (await reader.post(url, data=data, files=files)).status_code == 403
+            assert (await staff.post(url, data=data, files=files)).status_code == 400
+            assert not await pool.fetchval("SELECT id FROM books WHERE title='Сборник'")
+            pdf, cover = BytesIO(), BytesIO()
+            doc = PdfWriter()
+            doc.add_blank_page(150, 150)
+            doc.write(pdf)
+            Image.new("RGB", (64, 64)).save(cover, "PNG")
+            files = {"pdf": ("a.pdf", pdf.getvalue()), "cover": ("a.png", cover.getvalue())}
+            result = await staff.post(url, data=data, files=files)
+            assert result.status_code == 201, result.text
+            book = str(result.json()["id"])
+            assert result.json()["description"] == "Рассказы"
+            assert (await reader.get(BASE + "files/" + book + "/pdf")).content == pdf.getvalue()
+            assert (await reader.get(BASE + "files/" + book + "/cover")).is_success
+            assert not (await staff.get(BASE + "inventory/" + book)).json()
+            assert (await reader.put(BASE + "favorites/" + book + "?value=true")).is_success
+            export = "/api/books/export?favorites=true&pdf_only=true"
+            assert "Сборник" in (await reader.get(export)).text
+            assert "Сборник" not in (await clients["other"].get(export)).text
+            assert (await clients["guest"].get(export)).status_code == 401
+
+    asyncio.run(scenario())

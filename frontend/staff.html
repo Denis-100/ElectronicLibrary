@@ -2,9 +2,9 @@
 <html lang="ru">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Рабочее место — Электронная библиотека</title>
-<link rel="stylesheet" href="/static/css/style.css?v=acef20122301">
-<link rel="stylesheet" href="/static/css/workspace.css?v=acef20122301">
-<script src="/static/js/shell.js?v=acef20122301" defer></script><script src="/static/js/library.js?v=acef20122301" defer></script><script src="/static/js/staff.js?v=acef20122301" defer></script><script src="/static/js/book-import.js?v=acef20122301" defer></script></head>
+<link rel="stylesheet" href="/static/css/style.css?v=shelf2212b">
+<link rel="stylesheet" href="/static/css/workspace.css?v=shelf2212b">
+<script src="/static/js/shell.js?v=shelf2212b" defer></script><script src="/static/js/library.js?v=shelf2212b" defer></script><script src="/static/js/staff.js?v=shelf2212b" defer></script><script src="/static/js/book-import.js?v=shelf2212b" defer></script></head>
 <body>
 <a class="skip-link" href="#main">К содержанию</a>
 <div class="app-layout">
@@ -80,7 +80,12 @@
         </section>
       </div>
     </div>
-    <dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><div class="staff-book-options"><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label></div><label id="copyCountField">Количество экземпляров<input id="copyCount" type="number" min="0" max="100" step="1" value="1"></label><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
+    <dialog id="bookDialog" class="dialog" aria-labelledby="formTitle"><div class="dialog-head"><h2 id="formTitle">Добавление книги</h2><button id="closeBook" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div><form id="bookForm" class="stack"><label>Название<input id="title" required maxlength="255"></label><label>Автор<input id="author" required maxlength="255"></label><div class="staff-book-options"><label>Жанр<select id="genre" required><option value="">Выберите жанр</option></select></label><label>Год издания<input id="year" type="number" min="1" max="32767"></label></div><label id="copyCountField">Количество экземпляров<input id="copyCount" type="number" min="0" max="100" step="1" value="1"></label><div id="bookExtras" class="stack">
+      <small>Для электронной книги без бумажных экземпляров укажите 0.</small>
+      <label>Описание<textarea id="bookDescription" maxlength="4000"></textarea></label>
+      <label>Обложка · до 5 МБ<input id="bookCover" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+      <label>PDF · до 25 МБ<input id="bookPdf" type="file" accept=".pdf"></label>
+    </div><p id="bookMessage" role="status" class="notice"></p><button class="button button--primary" type="submit">Сохранить книгу</button></form></dialog>
     <dialog id="copiesDialog" class="dialog" aria-labelledby="copiesTitle">
       <div class="dialog-head"><h2 id="copiesTitle">Добавление экземпляров</h2><button id="closeCopies" type="button" class="button button--quiet" aria-label="Закрыть">×</button></div>
       <form id="copiesForm" class="stack"><p id="copiesBook" class="muted"></p><label>Количество экземпляров<input id="addCopyCount" type="number" min="1" max="100" step="1" value="1" required></label><p id="copiesMessage" class="notice" role="status"></p><button class="button button--primary" type="submit">Добавить экземпляры</button></form>

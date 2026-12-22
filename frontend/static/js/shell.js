@@ -18,7 +18,7 @@ window.Library = (() => {
         const {body, ...rest} = options
         const response = await fetch(url, {
             cache: "no-store", ...rest,
-            ...(body === undefined ? {} : {headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+            ...(body === undefined ? {} : body instanceof FormData ? {body} : {headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
         })
         let data
         try { data = await response.json() } catch { data = null }
@@ -91,6 +91,17 @@ window.Library = (() => {
             document.querySelectorAll("[data-member]").forEach(el => {el.hidden = false})
             document.querySelectorAll("[data-staff]").forEach(el => {el.hidden = !["librarian","admin"].includes(user.role)})
             document.querySelectorAll("[data-admin]").forEach(el => {el.hidden = user.role !== "admin"})
+            if(user.role==="reader"){
+                const catalog=document.querySelector('.nav a[href="/"]')
+                const link=node("a",undefined,"nav-link")
+                link.href="/?favorites=1"
+                link.append(node("span","☆","nav-icon"),"Избранное")
+                catalog.after(link)
+                if(location.pathname==="/" && new URLSearchParams(location.search).get("favorites")==="1"){
+                    catalog.removeAttribute("aria-current")
+                    link.setAttribute("aria-current","page")
+                }
+            }
             return user
         } catch(error) {
             if(error.status !== 401) notice($("shellMessage"), "Не удалось проверить вход: " + error.message, true)
@@ -126,4 +137,42 @@ window.Library = (() => {
     js.search = source.search
     script.src = js
     document.head.append(stylesheet,script)
+})()
+
+// Route backdrop clicks and Escape through the same controls as the close button.
+;(()=>{
+    const outside=(d,e)=>{
+        const r=d.getBoundingClientRect()
+        return e.target===d && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)
+    }
+    let started
+    document.addEventListener("pointerdown",e=>{
+        started=e.target instanceof HTMLDialogElement && outside(e.target,e)?e.target:null
+    },true)
+    document.addEventListener("input",e=>{
+        if(e.target.closest("#bookDialog,#copiesDialog,.shelf"))e.target.dataset.dirty="true"
+    })
+    document.addEventListener("close",e=>{
+        if(e.target instanceof HTMLDialogElement)
+            e.target.querySelectorAll("[data-dirty]").forEach(el=>delete el.dataset.dirty)
+    },true)
+    document.addEventListener("cancel",e=>{
+        if(e.target instanceof HTMLDialogElement){
+            e.preventDefault()
+            e.target.querySelector(".dialog-head button")?.click()
+        }
+    },true)
+    document.addEventListener("click",e=>{
+        const d=e.target.closest("dialog")
+        if(!d)return
+        if(started===d && outside(d,e)){
+            started=null
+            d.querySelector(".dialog-head button")?.click()
+        }else if(e.target.closest(".dialog-head button") &&
+            (d.querySelector('button[type="submit"]:disabled') && d.id==="bookDialog" ||
+             (d.querySelector("[data-dirty]") && !confirm("Закрыть без сохранения изменений?")))){
+            e.preventDefault()
+            e.stopImmediatePropagation()
+        }
+    },true)
 })()

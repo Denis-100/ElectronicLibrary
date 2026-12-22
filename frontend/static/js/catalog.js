@@ -48,7 +48,8 @@
         body.append(node("p",[genres.get(book.genre_id),book.publication_year].filter(Boolean).join(" · "),"book-card__meta"),
                     title,node("p",book.author,"book-card__author"))
 
-        body.append(node("small",[info.favorite?"♥ В избранном":"",info.score?"★ "+info.score+" ("+info.votes+")":"",info.pdf?"PDF":""].filter(Boolean).join(" · "),"muted"),
+        if(user?.role==="reader")card.append(Shelf.bookmark(book,info,load))
+        body.append(node("small",[info.score?"★ "+info.score+" ("+info.votes+")":"",info.pdf?"PDF":""].filter(Boolean).join(" · "),"muted"),
             Shelf.button("Подробнее и отзывы",()=>Shelf.details(book,info,user,load),"text"))
         const actions = node("footer",undefined,"book-card__actions")
         const canReserve = !user || user.role === "reader"
@@ -124,7 +125,7 @@
             if(signal.aborted)return
             Shelf.pager(pages,books,part=>list.replaceChildren(...part.map(b=>card(b,signal,index.get(b.id)))))
             notice($("message"),`Найдено книг: ${books.length}`)
-            if(!books.length) list.append(node("p","Ничего не найдено. Попробуйте изменить фильтры или очистить поиск.","empty-panel book-grid__empty"))
+            if(!books.length) list.append(node("p",favorites&&!stats.some(i=>i.favorite)?"Здесь появятся книги, которые вы отметите закладкой в каталоге.":"Ничего не найдено. Попробуйте изменить фильтры или очистить поиск.","empty-panel book-grid__empty"))
         }catch(error){if(!signal.aborted){list.replaceChildren();notice($("message"),error.message,true)}}
     }
     function schedule(){clearTimeout(timer);controller?.abort();timer=setTimeout(load,300)}
@@ -143,17 +144,13 @@
     }
     setPdfFilter(false)
     tools.append(pdfToggle)
-    $("resetFilters").addEventListener("click",()=>{form.reset();setPdfFilter(false);if(favorites)tools.firstChild.click();else load()})
+    $("resetFilters").addEventListener("click",()=>{form.reset();setPdfFilter(false);load()})
     $("exportAll").addEventListener("click",()=>downloadCsv("/api/books/export",$("exportMessage")))
-    $("exportFiltered").addEventListener("click",()=>{if(form.reportValidity())downloadCsv("/api/books/export?"+filters(),$("exportMessage"))})
+    $("exportFiltered").addEventListener("click",()=>{if(form.reportValidity())downloadCsv("/api/books/export?"+filters()+(favorites?"&favorites=true":""),$("exportMessage"))})
     ;(async()=>{user=await ready
         if(user?.role==="reader"){
-            const toggle=Shelf.button("♡ Избранное",()=>{
-                favorites=!favorites
-                toggle.textContent=favorites?"♥ Показать все книги":"♡ Избранное"
-                return load()
-            })
-            tools.append(toggle)
+            favorites=new URLSearchParams(location.search).get("favorites")==="1"
+            if(favorites)$("catalog-title").textContent="Избранное"
         }
         tools.append(Shelf.button("Обновить",load,"text"))
         try{

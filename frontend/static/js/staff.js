@@ -159,7 +159,10 @@
         if(!filtered.length){const tr=node("tr",undefined,"staff-empty-row"),td=node("td","Книги не найдены.","muted");td.colSpan=3;tr.append(td);$("staffBooks").append(tr)}
         renderSelection(pruned?"Снято с невидимых книг: "+pruned+". "+bulkHint:bulkHint)
     }
+    const resetCover=Shelf.preview($("bookCover"))
     function openBook(book){
+        resetCover()
+        $("bookExtras").hidden=Boolean(book)
         editingId=book?.id??null;form.reset();notice($("bookMessage"));$("copyCountField").hidden=Boolean(book);$("copyCount").disabled=Boolean(book)
         $("formTitle").textContent=book?"Редактирование книги":"Добавление книги"
         if(book){$("title").value=book.title;$("author").value=book.author;$("genre").value=book.genre_id;$("year").value=book.publication_year??""}
@@ -171,7 +174,16 @@
     form.addEventListener("submit",async e=>{
         e.preventDefault()
         await busy(form.querySelector("button[type=submit]"),async()=>{try{
-            await api(editingId?`/api/books/${editingId}`:"/api/books",{method:editingId?"PUT":"POST",body:{title:$("title").value,author:$("author").value,genre_id:Number($("genre").value),publication_year:$("year").value?Number($("year").value):null,...(editingId?{}:{copies_count:Number($("copyCount").value)})}})
+            const fields={title:$("title").value,author:$("author").value,genre_id:Number($("genre").value),publication_year:$("year").value?Number($("year").value):null,...(editingId?{}:{copies_count:Number($("copyCount").value)})}
+            if(editingId) await api("/api/books/"+editingId,{method:"PUT",body:fields})
+            else {
+                const body=new FormData()
+                body.set("metadata",JSON.stringify(fields))
+                body.set("description",$("bookDescription").value)
+                if($("bookCover").files.length)body.set("cover",$("bookCover").files[0])
+                if($("bookPdf").files.length)body.set("pdf",$("bookPdf").files[0])
+                await api("/api/books/with-files",{method:"POST",body})
+            }
             dialog.close();await loadBooks();await loadCirculation();notice($("staffMessage"),editingId?"Книга изменена.":"Книга добавлена.")
         }catch(error){notice($("bookMessage"),error.message,true)}})
     })

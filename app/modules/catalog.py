@@ -39,13 +39,24 @@ async def add_book(
     actor_id: int | None = None,
     *,
     copies_count: int = 0,
+    description: str = "",
+    cover: bytes | None = None,
+    pdf: bytes | None = None,
 ) -> Book:
     async with pool.acquire() as conn, conn.transaction():
         await lock_book_identity_writes(conn)
-        return await create_book_with_copies(
+        book = await create_book_with_copies(
             conn, title, author, genre_id, publication_year,
             copies_count=copies_count, actor_id=actor_id,
         )
+
+        if description:
+            await conn.execute("UPDATE books SET description=$2 WHERE id=$1", book.id, description)
+            book.description = description
+        if cover or pdf:
+            await conn.execute("INSERT INTO book_files(book_id,cover,pdf) VALUES($1,$2,$3)",
+                               book.id, cover, pdf)
+        return book
 
 
 async def create_book_with_copies(

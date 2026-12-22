@@ -254,3 +254,39 @@ dialog.shelf { width:min(580px,94vw); max-height:88dvh; overflow:auto; overflow-
 .shelf-tools input,.shelf-tools select { flex:1 1 145px; min-width:0; }
 .book-card__cover.photo { padding:0; object-fit:cover; }
 .book-card__body .button { justify-self:start; padding:0; min-height:32px; text-align:left; }
+
+.dialog .dialog-head { display:flex; align-items:flex-start; gap:12px; justify-content:space-between; }
+.dialog .dialog-head h2 { min-width:0; overflow-wrap:anywhere; word-break:normal; }
+.dialog .dialog-head button,.shelf .genre-line button,.button.bookmark {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:40px; min-width:40px; height:40px; min-height:40px; flex:0 0 40px;
+    padding:0; border-radius:12px; font: 24px/1 system-ui; text-decoration:none;
+}
+.dialog .dialog-head button { background:#edf3ee; color:#274e42; }
+.dialog .dialog-head button:hover { background:#dce9df; }
+.shelf .genre-line { flex-wrap:nowrap; gap:6px; }
+.shelf .genre-line input { flex:1; }
+.shelf .shelf-row button { width:auto; padding-inline:12px; }
+.shelf .shelf-row.genre-line button { width:40px; padding:0; }
+.preview-box { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.cover-preview { width:104px; height:144px; object-fit:contain; background:#f4f4ef; border-radius:6px; }
+.book-card { position:relative; }
+.button.bookmark { background:white; fill:none; color:#285949; box-shadow:0 2px 7px #18352b20; }
+.book-card>.bookmark { position:absolute; top:8px; right:8px; z-index:1; }
+.button.bookmark[aria-pressed=true] { fill:currentColor; color:white; background:#285949; }
+.button.bookmark:hover { outline:2px solid #649281; }
+.dialog input[type=file] { min-width:0; max-width:100%; }
+.dialog .stack,.dialog label,.dialog .actions { min-width:0; }
+.shelf .shelf-info { flex-wrap:nowrap; gap:16px; }
+.shelf-info .book-byline { display:grid; gap:14px; min-width:0; justify-items:start; }
+.shelf-info img { max-width:min(38%,110px); max-height:190px; object-fit:contain; }
+#bookDialog .staff-book-options { grid-template-columns:minmax(0,1fr) 8rem; }
+#bookExtras textarea { border:1px solid var(--line); padding:10px; min-height:84px; border-radius:10px; font:inherit; resize:vertical; }
+#bookExtras input::file-selector-button,.shelf input::file-selector-button {
+    background:#e4efe5; color:#214939; border:0; border-radius:7px; padding:7px 10px; cursor:pointer;
+}
+@media(max-width:480px){
+    #bookDialog .staff-book-options { grid-template-columns:1fr; }
+    .dialog .dialog-head h2 { font-size:1.22rem; }
+}
+.shelf .book-byline button.bookmark { width:40px; justify-self:start; }
