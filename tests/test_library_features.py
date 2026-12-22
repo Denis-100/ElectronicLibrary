@@ -146,3 +146,40 @@ def test_create_with_files_and_private_csv():
             assert (await clients["guest"].get(export)).status_code == 401
 
     asyncio.run(scenario())
+
+
+def test_favorite_audit_tracks_only_changes():
+    async def scenario():
+        async with accounts() as (pool, clients, ids, genre):
+            book = await create(clients["librarian"], genre)
+            reader = clients["reader"]
+            url = BASE + "favorites/" + book + "?value="
+            assert (await clients["guest"].put(url + "true")).status_code == 401
+            assert (await clients["librarian"].put(url + "true")).status_code == 403
+            assert (await reader.put(url + "false")).is_success
+            for value in ("true", "false"):
+                results = await asyncio.gather(reader.put(url + value), reader.put(url + value))
+                assert all(r.is_success for r in results)
+            rows = await pool.fetch(
+                """SELECT action, user_id, old_values->>'favorite', new_values->>'favorite'
+                   FROM action_logs WHERE entity_type='book' AND entity_id=$1
+                   AND action IN ('add_favorite','remove_favorite') AND result='success'
+                   ORDER BY id""", int(book),
+            )
+            actor = (await reader.get("/api/auth/me")).json()["id"]
+            assert list(map(tuple, rows)) == [
+                ("add_favorite", actor, "false", "true"),
+                ("remove_favorite", actor, "true", "false"),
+            ]
+
+            for action, value in (("add_favorite", True), ("remove_favorite", False)):
+                response = await clients["librarian"].get(
+                    "/api/logs", params={"action": action, "user_id": actor}
+                )
+                assert response.is_success
+                event, = response.json()
+                assert event["action"] == action
+                assert event["new_values"] == {"favorite": value}
+                assert event["old_values"] == {"favorite": not value}
+
+    asyncio.run(scenario())

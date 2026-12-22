@@ -118,7 +118,28 @@ def test_backup_restore_real_data_and_invalidates_sessions(backup_config):
                 writer.write(buf)
                 pdf = f"/api/library/files/{before}/pdf"
                 assert (await admin.put(pdf, content=buf.getvalue())).is_success
+                from PIL import Image
+                cover = f"/api/library/files/{before}/cover"
+                image = BytesIO()
+                Image.new("RGB", (80, 120), "green").save(image, "PNG")
+                assert (await admin.put(cover, content=image.getvalue())).is_success
+                saved_cover = await reader.get(cover)
+                assert saved_cover.is_success and saved_cover.content.startswith(b"\xff\xd8")
+                description = f"/api/library/description/{before}"
+                review = f"/api/library/reviews/{before}"
+                favorite = f"/api/library/favorites/{before}"
+                opinion = {"rating": 5, "review": "Проверка восстановления"}
+                assert (await admin.put(description, json={"text": "До копии"})).is_success
+                assert (await reader.put(review, json=opinion)).is_success
+                assert (await reader.put(favorite + "?value=true")).is_success
                 original_copy = await make_backup(admin)
+                assert (await admin.delete(cover)).is_success
+                assert (await reader.get(cover)).status_code == 404
+                assert (await admin.put(description, json={"text": "Изменено"})).is_success
+                assert (await reader.put(review, json={})).is_success
+                assert (await reader.put(favorite + "?value=false")).is_success
+                assert (await reader.get(review)).json() == []
+                assert not (await reader.get("/api/library/summary")).json()[0]["favorite"]
                 assert (await admin.delete(pdf)).is_success
                 assert (await reader.get(pdf)).status_code == 404
                 verified = await admin.post(f"{PREFIX}/{original_copy['id']}/verify")
@@ -137,6 +158,14 @@ def test_backup_restore_real_data_and_invalidates_sessions(backup_config):
                 await login(admin)
                 await login(reader, READER)
                 assert (await reader.get(pdf)).content == buf.getvalue()
+                assert (await reader.get(cover)).content == saved_cover.content
+                assert (await reader.get("/api/books")).json()[0]["description"] == "До копии"
+                restored, = (await reader.get(review)).json()
+                assert restored["user_id"] == (await reader.get("/api/auth/me")).json()["id"]
+                assert all(restored[k] == v for k, v in opinion.items())
+                summary, = (await reader.get("/api/library/summary")).json()
+                assert summary["id"] == before and summary["favorite"] is True
+                assert summary["pdf"] and summary["cover"]
                 backups = {r["id"]: r for r in await list_backups(admin)}
                 assert set(backups) == {original_copy["id"], safety_id}
                 assert backups[safety_id]["kind"] == "safety"

@@ -1,8 +1,8 @@
 digraph ElectronicLibrary {
   graph [rankdir=LR, bgcolor="#faf8f1", pad="0.34", nodesep="0.37", ranksep="1.05", splines=polyline,
-         fontname="DejaVu Sans", fontsize=18, label="Электронная библиотека · логическая схема PostgreSQL", labelloc=t, labeljust=l];
+         fontname="DejaVu Sans", fontsize=18, label="Электронная библиотека · PostgreSQL · 22.12.2026 · 10 таблиц и 12 внешних ключей", labelloc=t, labeljust=l];
   node [shape=plain, fontname="DejaVu Sans", fontsize=11];
-  edge [fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, color="#39705e", fontcolor="#264b3f", arrowhead=crow, arrowtail=tee, dir=both];
+  edge [fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, color="#39705e", fontcolor="#264b3f", arrowhead=crowodot, arrowtail=tee, dir=both];
 
   genres [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>genres</B></FONT></TD></TR>
@@ -31,7 +31,7 @@ digraph ElectronicLibrary {
   loans [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>loans</B></FONT></TD></TR>
   <TR><TD ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="copy" ALIGN="LEFT">FK · copy_id</TD></TR><TR><TD PORT="user" ALIGN="LEFT">FK · user_id</TD></TR>
-  <TR><TD PORT="staff" ALIGN="LEFT">FK · issued_by</TD></TR><TR><TD ALIGN="LEFT">issued_at, due_date, returned_at, renewed</TD></TR></TABLE>>];
+  <TR><TD PORT="staff" ALIGN="LEFT">FK · issued_by</TD></TR><TR><TD ALIGN="LEFT">issued_at, due_date, returned_at</TD></TR><TR><TD ALIGN="LEFT">renewed · boolean</TD></TR></TABLE>>];
 
   action_logs [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>action_logs</B></FONT></TD></TR>
@@ -45,23 +45,23 @@ digraph ElectronicLibrary {
 
   book_files [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>book_files</B></FONT></TD></TR>
-  <TR><TD PORT="book">PK, FK · book_id</TD></TR><TR><TD>pdf, cover</TD></TR></TABLE>>];
+  <TR><TD PORT="book">PK, FK · book_id</TD></TR><TR><TD>pdf · bytea</TD></TR><TR><TD>cover · bytea</TD></TR></TABLE>>];
   reader_books [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>reader_books</B></FONT></TD></TR>
   <TR><TD PORT="user">PK, FK · user_id</TD></TR><TR><TD PORT="book">PK, FK · book_id</TD></TR>
-  <TR><TD>favorite, rating, review</TD></TR></TABLE>>];
-  books:id:e -> book_files:book:w [arrowhead=teeodot];
-  books:id:e -> reader_books:book:w;
-  users:id:e -> reader_books:user:w;
+  <TR><TD>favorite · boolean</TD></TR><TR><TD>rating · 1–5 или NULL</TD></TR><TR><TD>review · до 1500 символов</TD></TR></TABLE>>];
+  books:id:e -> book_files:book:w [arrowhead=teeodot, label="0..1 · вложения"];
+  books:id:e -> reader_books:book:w [label="издание"];
+  users:id:e -> reader_books:user:w [label="читатель"];
   {rank=same; book_copies; users}
   {rank=same; reservations; loans; action_logs; notifications}
   genres:id:e -> books:genre:w;
-  books:id:e -> book_copies:book:w;
+  books:id:e -> book_copies:book:w [label="0..N · экземпляры"];
   book_copies:id:e -> reservations:copy:w;
   book_copies:id:e -> loans:copy:w;
   users:id:e -> reservations:user:w [label="читатель"];
   users:id:e -> loans:user:w [label="читатель"];
   users:id:e -> loans:staff:w [label="сотрудник"];
-  users:id:e -> action_logs:user:w [label="автор · 0..1", style=dashed, arrowtail=odottee];
+  users:id:e -> action_logs:user:w [label="автор · 0..1", style=dashed, arrowtail=teeodot];
   users:id:e -> notifications:user:w [label="получатель"];
 }

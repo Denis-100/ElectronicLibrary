@@ -11,6 +11,8 @@ const actionNames = {
     replace_reservation: "Замена экземпляра",
     renew: "Продление выдачи",
     manage_genre: "Изменение жанров",
+    add_favorite: "Добавление в избранное",
+    remove_favorite: "Удаление из избранного",
     review: "Оценка книги",
     remove_review: "Удаление оценки",
     upload_pdf: "Загрузка PDF",

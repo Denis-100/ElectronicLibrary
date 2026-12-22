@@ -107,12 +107,23 @@ async def favorite(request: Request, book_id: Id, value: bool):
     user = await require_reader(request)
     async with request.app.state.pool.acquire() as c, c.transaction():
         await active(c, book_id)
+        # active() locks the book until commit, including concurrent toggles.
+        previous = await c.fetchval(
+            "SELECT favorite FROM reader_books WHERE user_id=$1 AND book_id=$2",
+            user.id, book_id,
+        )
+        if bool(previous) == value:
+            return
         await c.execute(
             """INSERT INTO reader_books(user_id,book_id,favorite) VALUES($1,$2,$3)
               ON CONFLICT(user_id,book_id) DO UPDATE SET favorite=$3""",
             user.id,
             book_id,
             value,
+        )
+        await record_action(
+            c, "add_favorite" if value else "remove_favorite", "book", book_id, user.id,
+            old_values={"favorite": bool(previous)}, new_values={"favorite": value},
         )
 
 
