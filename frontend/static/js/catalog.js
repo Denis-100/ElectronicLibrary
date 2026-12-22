@@ -20,11 +20,12 @@
             const value = $(id).value
             if(value) p.set(key,value)
         }
+        if(pdfOnly)p.set("pdf_only","true")
         return p
     }
     const tools=node("div",undefined,"shelf-tools"),pages=node("div",undefined,"shelf-tools")
     list.before(tools,pages)
-    let favorites=false
+    let favorites=false, pdfOnly=false
     function card(book,signal,info) {
         const card = node("article",undefined,"book-card")
         const art = node("div",undefined,"book-card__art")
@@ -59,7 +60,8 @@
         button.type = "button"
         button.disabled = true
         button.setAttribute("aria-describedby",availability.id)
-        if (canReserve) actions.append(button)
+        let readInstead=false
+        if (canReserve || info.pdf && !info.available_count) actions.append(button)
 
         function showAvailability(label,tone,actionLabel,enabled = false) {
             const next = status(label,tone)
@@ -76,7 +78,9 @@
                 if(signal.aborted) return
                 const count = data?.available_count
                 if (!Number.isSafeInteger(count) || count < 0) throw new Error("Наличие не подтверждено")
-                if (count === 0) showAvailability("Нет в наличии","unavailable","Резерв недоступен")
+                readInstead=count===0 && info.pdf
+                if(readInstead) showAvailability("Электронная книга","good",user?"Читать PDF":"Войти для чтения",true)
+                else if (count === 0) showAvailability("Нет в наличии","unavailable","Резерв недоступен")
                 else showAvailability(`В наличии: ${count}`,"good",user ? "Зарезервировать" : "Войти для резерва",true)
             } catch(error) {
                 if(!signal.aborted) showAvailability("Наличие неизвестно","warn","Резерв недоступен")
@@ -85,6 +89,10 @@
         button.addEventListener("click", async () => {
             if (button.disabled || signal.aborted) return
             if (!user) {openLogin();return}
+            if (readInstead) {
+                window.open("/api/library/files/"+book.id+"/pdf","_blank","noopener")
+                return
+            }
             await busy(button,async () => {
                 try {
                     await api(`/api/books/${book.id}/reserve`,{method:"POST"})
@@ -123,7 +131,19 @@
     form.addEventListener("submit",e=>{e.preventDefault();load()})
     $("search").addEventListener("input",schedule);$("yearFilter").addEventListener("input",schedule)
     for(const id of ["genreFilter","availabilityFilter","sortBy","sortOrder"]) $(id).addEventListener("change",load)
-    $("resetFilters").addEventListener("click",()=>{form.reset();if(favorites)tools.firstChild.click();else load()})
+    const pdfToggle=Shelf.button("С PDF",()=>{
+        setPdfFilter(!pdfOnly)
+        return load()
+    })
+    function setPdfFilter(value){
+        pdfOnly=value
+        pdfToggle.setAttribute("aria-pressed",String(value))
+        pdfToggle.className="button button--"+(value?"primary":"quiet")
+        pdfToggle.textContent=value?"✓ С PDF":"С PDF"
+    }
+    setPdfFilter(false)
+    tools.append(pdfToggle)
+    $("resetFilters").addEventListener("click",()=>{form.reset();setPdfFilter(false);if(favorites)tools.firstChild.click();else load()})
     $("exportAll").addEventListener("click",()=>downloadCsv("/api/books/export",$("exportMessage")))
     $("exportFiltered").addEventListener("click",()=>{if(form.reportValidity())downloadCsv("/api/books/export?"+filters(),$("exportMessage"))})
     ;(async()=>{user=await ready

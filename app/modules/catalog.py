@@ -168,7 +168,8 @@ async def search_books(
     publication_year: int | None = None,
     available: bool | None = None,
     sort_by: str = "title",
-    sort_order: str = "asc"
+    sort_order: str = "asc",
+    pdf_only: bool = False
 ) -> list[Book]:
 
     query = query.strip()
@@ -198,6 +199,9 @@ async def search_books(
             SELECT b.*
             FROM books b
             WHERE b.is_active = TRUE
+            AND (NOT $5::boolean OR EXISTS (
+                SELECT FROM book_files WHERE book_id=b.id AND pdf IS NOT NULL
+            ))
 
             AND (
                 translate(b.title,'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ','абвгдеёжзийклмнопрстуфхцчшщъыьэюя') ILIKE translate($1,'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ','абвгдеёжзийклмнопрстуфхцчшщъыьэюя')
@@ -245,7 +249,7 @@ async def search_books(
             f"%{query}%",
             genre_id,
             publication_year,
-            available
+            available, pdf_only
         )
 
     return [Book(**dict(row)) for row in rows]

@@ -34,7 +34,8 @@ async def get_books(
     publication_year: int | None = None,
     available: bool | None = None,
     sort_by: str = "title",
-    sort_order: str = "asc"
+    sort_order: str = "asc",
+    pdf_only: bool = False
 ):
     pool = request.app.state.pool
 
@@ -46,7 +47,7 @@ async def get_books(
             publication_year,
             available,
             sort_by,
-            sort_order
+            sort_order, pdf_only=pdf_only
         )
 
     except ValueError as e:
@@ -131,7 +132,8 @@ async def export_books(
     publication_year: int | None = None,
     available: bool | None = None,
     sort_by: str = "title",
-    sort_order: str = "asc"
+    sort_order: str = "asc",
+    pdf_only: bool = False
 ):
     try:
         books = await search_books(
@@ -141,7 +143,7 @@ async def export_books(
             publication_year,
             available,
             sort_by,
-            sort_order
+            sort_order, pdf_only=pdf_only
         )
 
         genres = await get_genres(request)
@@ -171,7 +173,7 @@ async def export_books(
         ]
 
         is_filtered = (
-            bool(query.strip())
+            pdf_only or bool(query.strip())
             or genre_id is not None
             or publication_year is not None
             or available is not None

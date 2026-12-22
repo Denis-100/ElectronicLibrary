@@ -9,6 +9,7 @@ from pathlib import Path
 import asyncpg
 
 from app.database import create_pool
+from app.demo_reading import seed_reading
 from app.modules.users import hasher, validate_email, validate_full_name
 from app.modules.action_logs import record_action
 
@@ -184,6 +185,7 @@ async def _prepare_schema(pool, mode: str, name: str) -> None:
                         "INSERT INTO demo_bootstrap (name) "
                         "VALUES ('initial_data_v1')"
                     )
+                await seed_reading(conn)
             else:
                 await prepare_release_defaults(conn)
         finally:
