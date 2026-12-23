@@ -204,16 +204,6 @@ window.Shelf = (() => {
             content.append(line)
         }
     }
-    async function archive(reload){
-        const books=await api(base+"archive")
-        show("Архив книг")
-        if(!books.length)content.append(node("p","Архив пуст"))
-        for(const b of books)content.append(row(b.title+" · "+b.author,button("Восстановить",async()=>{
-            if(!confirm("Вернуть «"+b.title+"» в фонд?"))return
-            await api(base+"restore/"+b.id,{method:"POST"})
-            await reload();await archive(reload)
-        })))
-    }
     async function genres(){
         const list=await api("/api/books/genres")
         show("Жанры")
@@ -251,5 +241,5 @@ window.Shelf = (() => {
                 button("К выдаче",()=>{dialog.close();pick(c)})))
         }
     }
-    return {preview,bookmark,button,pager,details,manage,archive,genres,reservations}
+    return {preview,bookmark,button,pager,details,manage,genres,reservations}
 })()

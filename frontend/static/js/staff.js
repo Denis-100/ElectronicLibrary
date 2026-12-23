@@ -118,15 +118,78 @@
         finally{setBulkPending(false)}
     })
 
+    let state="active", archived=[]
+    const tabs=node("div",undefined,"fund-tabs")
+    const labels={active:"Активные",archive:"Архив",all:"Все"}
+    const genreFilter=node("select")
+    genreFilter.setAttribute("aria-label","Жанр в фонде")
+    genreFilter.add(new Option("Все жанры",""))
+    genreFilter.onchange=()=>renderBooks()
+    const result=node("p","","notice")
+    result.setAttribute("role","status")
+    const exportArchive=node("a","Скачать архив CSV","button button--quiet")
+    const bulkRestore=Shelf.button("Восстановить выбранные",()=>restoreBooks(
+        visibleBooks.filter(b=>selection.has(b.id))
+    ),"primary")
+    $("bulkActions").append(bulkRestore)
+    for(const [id,title] of Object.entries(labels)){
+        const tab=node("button",title)
+        tab.type="button"
+        tab.dataset.state=id
+        tab.onclick=()=>{
+            state=id
+            selection.clear()
+            notice(result)
+            renderBooks()
+        }
+        tabs.append(tab)
+    }
+    function dateLabel(book){
+        if(!book.archived_at)return "Дата неизвестна"
+        return new Date(book.archived_at).toLocaleString("ru-RU",{
+            timeZone:"Europe/Moscow",dateStyle:"short",timeStyle:"short"
+        })+" МСК"
+    }
+    async function restoreBooks(rows){
+        if(!rows.length||!confirm("Вернуть в активный фонд?\n"+rows.map(b=>"«"+b.title+"» · "+b.author).join("\n")))return
+        const errors=[]
+        let restored=0
+        for(const book of rows){
+            try{
+                await api("/api/library/restore/"+book.id,{method:"POST"})
+                restored++
+            }catch(e){errors.push(book.title+" — "+e.message)}
+        }
+        selection.clear()
+        await reload()
+        notice(result,["Восстановлено: "+restored+" из "+rows.length,...errors].join("\n"),!!errors.length)
+        result.scrollIntoView({block:"nearest"})
+    }
     function renderBooks(){
         const search=$("staffSearch").value.trim().toLocaleLowerCase()
-        const filtered=books.filter(b=>(b.title+" "+b.author).toLocaleLowerCase().includes(search))
-        visibleBooks=filtered
-        const visible=new Set(filtered.map(book=>book.id))
+        const matches=b=>(!genreFilter.value||b.genre_id===Number(genreFilter.value)) &&
+            (b.title+" "+b.author).toLocaleLowerCase().includes(search)
+        const active=books.filter(matches), inactive=archived.filter(matches)
+        const lists={active,archive:inactive,all:[...active,...inactive]}
+        const filtered=lists[state]
+        for(const tab of tabs.children){
+            const id=tab.dataset.state
+            tab.textContent=labels[id]+" · "+lists[id].length
+            tab.setAttribute("aria-pressed",String(id===state))
+        }
+        const params=new URLSearchParams({query:search})
+        if(genreFilter.value)params.set("genre_id",genreFilter.value)
+        exportArchive.href="/api/library/archive/export?"+params
+        exportArchive.hidden=state!=="archive"
+        bulkRestore.hidden=state!=="archive"
+        $("openBulkArchive").hidden=$("openBulkGenre").hidden=state==="archive"
+        document.querySelector(".staff-bulk").hidden=state==="all"
+        visibleBooks=state==="all"?[]:filtered
+        const visible=new Set(visibleBooks.map(book=>book.id))
         const before=selection.size
         for(const id of selection)if(!visible.has(id))selection.delete(id)
         const pruned=before-selection.size
-        $("staffBookCount").textContent=`Показано ${filtered.length} из ${books.length}`
+        $("staffBookCount").textContent=`Показано ${filtered.length} из ${state==="active"?books.length:state==="archive"?archived.length:books.length+archived.length}`
         $("staffBooks").replaceChildren(...filtered.map(book=>{
             const tr=node("tr"),title=node("td",undefined,"staff-book-name"),year=node("td",undefined,"staff-book-year"),controls=node("td",undefined,"staff-book-controls"),actions=node("div",undefined,"actions staff-book-actions")
             const yearCaption=node("span","Год: ","staff-year-caption")
@@ -142,6 +205,20 @@
             })
             caption.append(node("strong",book.title),node("span",book.author,"muted"))
             pick.append(checkbox,caption);title.append(pick)
+            if(state==="all")checkbox.hidden=true
+            if(book.archived){
+                caption.append(node("small","В архиве · "+dateLabel(book),"archive-date"))
+                const details=node("details"), summary=node("summary","Сведения")
+                details.append(summary,node("p",[
+                    book.genre,book.pdf?"Есть PDF":"Без PDF","Экземпляров: "+book.copies
+                ].join(" · ")),node("p","Архивировал: "+(book.archived_by||"неизвестно")),
+                    node("p",book.description||"Нет описания"))
+                title.append(details)
+                actions.append(Shelf.button("Восстановить",()=>restoreBooks([book]),"primary"))
+                controls.append(actions)
+                tr.append(title,year,controls)
+                return tr
+            }
             const count=counts.get(book.id)
             if(count)caption.append(node("span",`Экземпляры: ${count.total_count} · Доступно: ${count.available_count}`,"muted"))
             const addCopies=node("button","Экземпляры","button button--quiet")
@@ -200,7 +277,10 @@
         void Promise.all([loadBooks(),loadCirculation()])
     })
     async function loadBooks(){try{
-        const [catalog,stats]=await Promise.all([api("/api/books"),api("/api/books/copy-counts")])
+        const [catalog,stats,archive]=await Promise.all([
+            api("/api/books"),api("/api/books/copy-counts"),api("/api/library/archive")
+        ])
+        archived=archive.map(b=>({...b,archived:true}))
         books=catalog;counts=new Map(stats.map(row=>[row.book_id,row]));renderBooks()
     }catch(error){notice($("staffMessage"),error.message,true)}}
     function selectOptions(el,rows,label,placeholder){
@@ -260,7 +340,9 @@
     const reload=()=>Promise.all([loadBooks(),loadCirculation()])
     const fundTools=node("div",undefined,"shelf-tools")
     $("bookFund").querySelector("header").after(fundTools)
-    fundTools.append(Shelf.button("Архив",()=>Shelf.archive(reload)),Shelf.button("Обновить фонд",reload,"text"))
+    fundTools.before(tabs)
+    fundTools.after(result)
+    fundTools.append(genreFilter,exportArchive,Shelf.button("Обновить фонд",reload,"text"))
     const finder=node("input"),mode=node("select"),counter=node("p","","muted")
     finder.type="search";finder.placeholder="Читатель, книга или номер"
     mode.add(new Option("Все выдачи","all"));mode.add(new Option("Просроченные","late"))
@@ -322,7 +404,7 @@
     ;(async()=>{const user=await ready;if(!["librarian","admin"].includes(user?.role)){deny($("staffMessage"),user);return}
         $("staffPanel").hidden=false
         if(user.role==="admin")fundTools.append(Shelf.button("Жанры",Shelf.genres))
-        try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt);bulkGenre.append(opt.cloneNode(true))}}catch(error){notice($("staffMessage"),error.message,true)}
+        try{for(const g of await api("/api/books/genres")){const opt=node("option",g.name);opt.value=g.id;$("genre").append(opt);bulkGenre.append(opt.cloneNode(true));genreFilter.append(opt.cloneNode(true))}}catch(error){notice($("staffMessage"),error.message,true)}
         await Promise.all([loadBooks(),loadCirculation()])
     })()
 })()

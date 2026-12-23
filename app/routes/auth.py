@@ -261,3 +261,14 @@ async def require_admin(request: Request):
     if user.role != "admin":
         raise HTTPException(403, "Доступ только для администратора")
     return user
+
+
+async def require_archive_staff(request: Request, action: str, book_id: int):
+    user = await get_current_user(request)
+    if user.role not in ("librarian", "admin"):
+        await record_action(
+            request.app.state.pool, action, "book", book_id, user.id,
+            result="failure", details="Недостаточно прав",
+        )
+        raise HTTPException(403, "Недостаточно прав")
+    return user

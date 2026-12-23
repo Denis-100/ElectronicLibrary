@@ -166,6 +166,12 @@ async def _prepare_schema(pool, mode: str, name: str) -> None:
             if existing_tables and not LIBRARY_TABLES.issubset(existing_tables):
                 await conn.execute((SQL_DIR / "004_library.sql").read_text(encoding="utf-8"))
 
+            if existing_tables and not await conn.fetchval(
+                "SELECT EXISTS(SELECT FROM pg_attribute WHERE attrelid='books'::regclass "
+                "AND attname='archived_at' AND NOT attisdropped)"
+            ):
+                await conn.execute((SQL_DIR / "005_archive.sql").read_text(encoding="utf-8"))
+
             if mode == "demo":
                 await conn.execute(
                     "CREATE TABLE IF NOT EXISTS demo_bootstrap ("

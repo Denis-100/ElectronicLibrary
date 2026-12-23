@@ -10,6 +10,9 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
+from app.modules.book_import import key
+from app.modules.catalog import lock_book_identity_writes, lock_catalogue_book, check_circulation
+from app.modules.export import create_csv, export_filename
 from app.modules.action_logs import record_action
 from app.modules.availability import is_copy_occupied
 from app.modules.notifications import add_notification
@@ -17,6 +20,7 @@ from app.routes.auth import (
     get_current_user,
     require_reader,
     require_staff,
+    require_archive_staff,
     require_admin,
 )
 
@@ -214,27 +218,84 @@ async def describe(request: Request, book_id: Id, data: Description):
         await record_action(c, "description", "book", book_id, user.id)
 
 
+async def archive_rows(pool):
+    return await pool.fetch("""
+        SELECT b.id,b.title,b.author,b.publication_year,b.genre_id,b.description,
+               b.archived_at,g.name AS genre,u.full_name AS archived_by,
+               f.pdf IS NOT NULL AS pdf,
+               (SELECT count(*) FROM book_copies bc WHERE bc.book_id=b.id AND bc.is_active) AS copies
+        FROM books b JOIN genres g ON g.id=b.genre_id
+        LEFT JOIN book_files f ON f.book_id=b.id
+        LEFT JOIN LATERAL (
+            SELECT user_id FROM action_logs
+            WHERE entity_type='book' AND entity_id=b.id AND result='success'
+              AND action IN ('archive_book','bulk_archive_book')
+              AND new_values->>'is_active'='false'
+            ORDER BY created_at DESC,id DESC LIMIT 1
+        ) a ON true LEFT JOIN users u ON u.id=a.user_id
+        WHERE NOT b.is_active ORDER BY b.archived_at DESC NULLS LAST,b.id DESC
+    """)
+
+
 @router.get("/archive")
 async def archived(request: Request):
     await require_staff(request)
-    return [
-        dict(r)
-        for r in await request.app.state.pool.fetch(
-            "SELECT id,title,author FROM books WHERE NOT is_active ORDER BY title"
-        )
+    return [dict(row) for row in await archive_rows(request.app.state.pool)]
+
+
+@router.get("/archive/export")
+async def archive_export(request: Request, query: str = "", genre_id: Id | None = None):
+    await require_staff(request)
+    books = await archive_rows(request.app.state.pool)
+    rows = [
+        [b["id"], b["title"], b["author"], b["publication_year"], b["genre"],
+         b["archived_at"].isoformat() if b["archived_at"] else "", b["archived_by"],
+         b["copies"], "Да" if b["pdf"] else "Нет"]
+        for b in books if (genre_id is None or genre_id == b["genre_id"])
+        and query.strip().lower() in (b["title"] + " " + b["author"]).lower()
     ]
+    return create_csv(export_filename("archive"), [
+        "ID", "Книга", "Автор", "Год", "Жанр", "Дата архива", "Сотрудник", "Экземпляры", "PDF"
+    ], rows)
+
+
+async def restore_locked(c, book_id, actor):
+    await lock_book_identity_writes(c)
+    book = await lock_catalogue_book(c, book_id)
+    if not book or book["is_active"]:
+        raise ValueError("Книга не найдена в архиве или уже восстановлена")
+    if not key(book["title"]) or not key(book["author"]) or not await c.fetchval(
+        "SELECT EXISTS(SELECT FROM genres WHERE id=$1)", book["genre_id"]
+    ):
+        raise ValueError("Проверьте название, автора и жанр издания")
+    candidates = await c.fetch(
+        "SELECT id,title,author FROM books WHERE is_active AND publication_year IS NOT DISTINCT FROM $1",
+        book["publication_year"],
+    )
+    for other in candidates:
+        if key(other["title"]) == key(book["title"]) and key(other["author"]) == key(book["author"]):
+            raise ValueError(f"В фонде уже есть такое издание (№ {other['id']}). Проверьте название, автора и год.")
+    await check_circulation(c, book_id)
+    await c.execute("UPDATE books SET is_active=true, archived_at=NULL WHERE id=$1", book_id)
+    stamp = book["archived_at"]
+    await record_action(
+        c, "restore_book", "book", book_id, actor,
+        old_values={"is_active": False, "archived_at": stamp.isoformat() if stamp else None},
+        new_values={"is_active": True, "archived_at": None},
+    )
 
 
 @router.post("/restore/{book_id}")
 async def restore(request: Request, book_id: Id):
-    user = await require_staff(request)
-    async with request.app.state.pool.acquire() as c, c.transaction():
-        if not await c.fetchval(
-            "UPDATE books SET is_active=true WHERE id=$1 AND NOT is_active RETURNING id",
-            book_id,
-        ):
-            raise HTTPException(409, "Книга не найдена в архиве")
-        await record_action(c, "restore_book", "book", book_id, user.id)
+    user = await require_archive_staff(request, "restore_book", book_id)
+    pool = request.app.state.pool
+    try:
+        async with pool.acquire() as c, c.transaction():
+            await restore_locked(c, book_id, user.id)
+    except ValueError as exc:
+        await record_action(pool, "restore_book", "book", book_id, user.id,
+                            result="failure", details=str(exc))
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.get("/inventory/{book_id}")

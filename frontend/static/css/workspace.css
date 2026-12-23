@@ -192,3 +192,13 @@
 .backups-table td small { display: block; margin-block-start: .25rem; }
 .backups-actions { flex-wrap: wrap; justify-content: flex-start; }
 .backup-restore-message:not(:empty), #loginAfterBackupRestore { margin-block-start: .75rem; }
+
+.fund-tabs { display:flex; flex-wrap:wrap; gap:4px; background:#edf2eb; border-radius:14px; padding:4px; margin-top:14px; }
+.fund-tabs button { flex:1 0 auto; border:0; border-radius:11px; background:transparent; color:#365247; min-height:42px; padding:6px 10px; font:inherit; font-size:.86rem; font-weight:600; cursor:pointer; }
+.fund-tabs button[aria-pressed=true] { background:#235944; color:white; box-shadow:0 2px 5px #1634261a; }
+.archive-date { display:block; font-size:.8rem; color:#7f4e28; margin-top:4px; }
+.staff-book-name details { overflow-wrap:anywhere; margin-top:6px; font-size:.85rem; }
+.staff-book-name summary { cursor:pointer; color:var(--brand); }
+#bookFund .notice { white-space:pre-line; overflow-wrap:anywhere; }
+#bookFund .shelf-tools select { width:auto; max-width:100%; }
+#bookFund .staff-book-pick:has(input[hidden]) { display:block; cursor:default; }

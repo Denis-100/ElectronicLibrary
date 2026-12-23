@@ -1,6 +1,6 @@
 digraph ElectronicLibrary {
   graph [rankdir=LR, bgcolor="#faf8f1", pad="0.34", nodesep="0.37", ranksep="1.05", splines=polyline,
-         fontname="DejaVu Sans", fontsize=18, label="Электронная библиотека · PostgreSQL · 22.12.2026 · 10 таблиц и 12 внешних ключей", labelloc=t, labeljust=l];
+         fontname="DejaVu Sans", fontsize=18, label="Электронная библиотека · PostgreSQL · 23.12.2026 · 10 таблиц и 12 внешних ключей", labelloc=t, labeljust=l];
   node [shape=plain, fontname="DejaVu Sans", fontsize=11];
   edge [fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, color="#39705e", fontcolor="#264b3f", arrowhead=crowodot, arrowtail=tee, dir=both];
 
@@ -11,7 +11,7 @@ digraph ElectronicLibrary {
   books [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>books</B></FONT></TD></TR>
   <TR><TD PORT="id" ALIGN="LEFT">PK · id</TD></TR><TR><TD PORT="genre" ALIGN="LEFT">FK · genre_id</TD></TR>
-  <TR><TD ALIGN="LEFT">title, author, publication_year</TD></TR><TR><TD ALIGN="LEFT">description, cover_path, pdf_path</TD></TR><TR><TD ALIGN="LEFT">is_active</TD></TR></TABLE>>];
+  <TR><TD ALIGN="LEFT">title, author, publication_year</TD></TR><TR><TD ALIGN="LEFT">description, cover_path, pdf_path</TD></TR><TR><TD ALIGN="LEFT">is_active, archived_at</TD></TR></TABLE>>];
 
   book_copies [label=<<TABLE BORDER="1" CELLBORDER="0" CELLPADDING="7" CELLSPACING="0" COLOR="#b6c6b8" BGCOLOR="#ffffff">
   <TR><TD BGCOLOR="#215344"><FONT COLOR="#ffffff"><B>book_copies</B></FONT></TD></TR>

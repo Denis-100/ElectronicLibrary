@@ -81,6 +81,7 @@ def test_demo_is_seeded_once(monkeypatch, tmp_path):
             "CREATE TABLE users (id INTEGER);" if filename == "schema.sql"
             else f"-- {filename}", encoding="utf-8"
         )
+    (tmp_path / "005_archive.sql").write_text((bootstrap.SQL_DIR / "005_archive.sql").read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
     conn = FakeConnection()
     pools = []
@@ -112,6 +113,7 @@ def test_release_does_not_seed(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_MODE", "release")
     monkeypatch.setenv("DB_NAME", "electronic_library")
     (tmp_path / "schema.sql").write_text("CREATE TABLE users (id INTEGER);", encoding="utf-8")
+    (tmp_path / "005_archive.sql").write_text((bootstrap.SQL_DIR / "005_archive.sql").read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
     conn = FakeConnection()
 
@@ -197,6 +199,7 @@ def test_failed_demo_seed_is_retried(monkeypatch, tmp_path):
             "CREATE TABLE users (id INTEGER);" if filename == "schema.sql"
             else f"-- {filename}", encoding="utf-8"
         )
+    (tmp_path / "005_archive.sql").write_text((bootstrap.SQL_DIR / "005_archive.sql").read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
 
     class RetryConnection(FakeConnection):
@@ -260,6 +263,7 @@ def test_existing_core_schema_applies_pending_migrations_once(monkeypatch, tmp_p
     (tmp_path / "004_library.sql").write_text(library, encoding="utf-8")
     migration = (bootstrap.SQL_DIR / bootstrap.NOTIFICATIONS_MIGRATION).read_text(encoding="utf-8")
     (tmp_path / bootstrap.NOTIFICATIONS_MIGRATION).write_text(migration, encoding="utf-8")
+    (tmp_path / "005_archive.sql").write_text((bootstrap.SQL_DIR / "005_archive.sql").read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(bootstrap, "SQL_DIR", tmp_path)
 
     class MigrationConnection(FakeConnection):

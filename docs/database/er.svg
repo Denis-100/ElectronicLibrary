@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(24.48 988.48)">
 <title>ElectronicLibrary</title>
 <polygon fill="#faf8f1" stroke="transparent" points="-24.48,24.48 -24.48,-988.48 1027.48,-988.48 1027.48,24.48 -24.48,24.48"/>
-<text text-anchor="middle" x="414.5" y="-945.6" font-family="DejaVu Sans" font-size="18.00">Электронная библиотека · PostgreSQL · 22.12.2026 · 10 таблиц и 12 внешних ключей</text>
+<text text-anchor="middle" x="414.5" y="-945.6" font-family="DejaVu Sans" font-size="18.00">Электронная библиотека · PostgreSQL · 23.12.2026 · 10 таблиц и 12 внешних ключей</text>
 <!-- genres -->
 <g id="node1" class="node">
 <title>genres</title>
@@ -30,7 +30,7 @@
 <text text-anchor="start" x="161" y="-141.2" font-family="DejaVu Sans" font-size="11.00">FK · genre_id</text>
 <text text-anchor="start" x="161" y="-115.2" font-family="DejaVu Sans" font-size="11.00">title, author, publication_year</text>
 <text text-anchor="start" x="161" y="-89.2" font-family="DejaVu Sans" font-size="11.00">description, cover_path, pdf_path</text>
-<text text-anchor="start" x="161" y="-63.2" font-family="DejaVu Sans" font-size="11.00">is_active</text>
+<text text-anchor="start" x="161" y="-63.2" font-family="DejaVu Sans" font-size="11.00">is_active, archived_at</text>
 <polygon fill="none" stroke="#b6c6b8" points="153,-52 153,-210 353,-210 353,-52 153,-52"/>
 </g>
 <!-- genres&#45;&gt;books -->

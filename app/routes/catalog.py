@@ -1,9 +1,9 @@
 import asyncio
 from app.routes.library import validate_file
-from fastapi import File, Form, UploadFile, APIRouter, Request, HTTPException
+from fastapi import Path, File, Form, UploadFile, APIRouter, Request, HTTPException
 
 from app.modules.catalog import search_books, get_book, list_available_copies
-from app.routes.auth import require_reader, require_staff
+from app.routes.auth import require_reader, require_staff, require_archive_staff
 from app.modules.reservations import reserve_book
 from app.modules.catalog import MAX_COPIES_PER_OPERATION, add_book, add_copies, staff_book_copy_counts, update_book
 from app.modules.export import create_csv, export_filename
@@ -315,9 +315,9 @@ async def edit_book(
         raise HTTPException(400, detail=details)
 
 @router.post("/{book_id}/archive")
-async def archive(request: Request, book_id: int):
+async def archive(request: Request, book_id: int = Path(gt=0, le=2147483647)):
 
-    user = await require_staff(request)
+    user = await require_archive_staff(request, "archive_book", book_id)
     pool = request.app.state.pool
 
     try:

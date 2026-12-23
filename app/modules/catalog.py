@@ -382,9 +382,7 @@ async def lock_catalogue_book(conn: asyncpg.Connection, book_id: int):
     return await conn.fetchrow("SELECT * FROM books WHERE id = $1 FOR UPDATE", book_id)
 
 
-async def archive_locked_book(conn: asyncpg.Connection, book) -> Book:
-    """Archive an active row locked by the caller in this transaction."""
-    book_id = book["id"]
+async def check_circulation(conn: asyncpg.Connection, book_id: int):
     occupied = await conn.fetchval(
         """
         SELECT EXISTS(
@@ -404,9 +402,15 @@ async def archive_locked_book(conn: asyncpg.Connection, book) -> Book:
         book_id,
     )
     if occupied:
-        raise ValueError("Нельзя архивировать книгу с активными выдачами или резервами")
+        raise ValueError("Нельзя изменить состояние книги с активными выдачами или резервами")
+
+
+async def archive_locked_book(conn: asyncpg.Connection, book) -> Book:
+    """Archive an active row locked by the caller in this transaction."""
+    book_id = book["id"]
+    await check_circulation(conn, book_id)
     row = await conn.fetchrow(
-        "UPDATE books SET is_active = FALSE WHERE id = $1 RETURNING *", book_id,
+        "UPDATE books SET is_active = FALSE, archived_at = NOW() WHERE id = $1 RETURNING *", book_id,
     )
     return Book(**dict(row))
 

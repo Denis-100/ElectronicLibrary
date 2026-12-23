@@ -50,6 +50,7 @@ class Book(BaseModel):
     description: str | None = None
     cover_path: str | None = Field(default=None, max_length=500)
     pdf_path: str | None = Field(default=None, max_length=500)
+    archived_at: datetime | None = None
     is_active: bool = True
 
     def matches(self, query: str) -> bool:

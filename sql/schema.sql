@@ -28,6 +28,7 @@ CREATE TABLE books (
     description TEXT,
     cover_path VARCHAR(500),
     pdf_path VARCHAR(500),
+    archived_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
