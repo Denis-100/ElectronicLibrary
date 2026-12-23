@@ -8,9 +8,33 @@
         text.append(node("h3",item.title),node("p",item.author),node("p",detail))
         const actions=node("div",undefined,"actions");actions.append(badge)
         if(action)actions.append(action)
+        el.dataset.timestamp=Date.parse(item.returned_at||item.issued_at||item.created_at)
         el.append(text,actions);return el
     }
     function empty(el,text){el.append(node("p",text,"muted"))}
+    const expanded=new Set()
+    function compact(list){
+        const records=Array.from(list.children).sort((a,b)=>b.dataset.timestamp-a.dataset.timestamp)
+        list.replaceChildren(...records)
+        if(records.length<=3)return
+        const toggle=node("button","","button button--quiet")
+        toggle.type="button"
+        toggle.setAttribute("aria-controls",list.id)
+        function render(){
+            const open=expanded.has(list.id)
+            records.slice(3).forEach(item=>item.hidden=!open)
+            toggle.textContent=open?"Свернуть":"Показать ещё "+(records.length-3)
+            toggle.setAttribute("aria-expanded",String(open))
+        }
+        toggle.onclick=()=>{
+            if(expanded.has(list.id))expanded.delete(list.id)
+            else expanded.add(list.id)
+            render()
+            toggle.scrollIntoView({block:"nearest"})
+        }
+        list.append(toggle)
+        render()
+    }
     async function loadHistory() {
         const containers=["activeReservations","activeLoans","history"].map($)
         notice($("historyMessage"),"Загрузка истории…")
@@ -51,6 +75,7 @@
                 }
                 target.append(record(l,`Выдача №${l.id} · срок возврата ${l.due_date}${l.returned_at?" · возвращена "+time(l.returned_at):""}`,status(l.returned_at?"Возвращена":l.overdue_days?`Просрочка: ${l.overdue_days} дн.`:"На руках",!l.returned_at&&l.overdue_days?"bad":l.returned_at?"":"good"),renew))
             }
+            containers.forEach(compact)
             if(!active.length)empty($("activeReservations"),"Активных резервов нет. Зарезервируйте доступную книгу в каталоге.")
             if(!issued.length)empty($("activeLoans"),"Сейчас у вас нет книг на руках.")
             if(!reservations.some(r=>r.status!=="active")&&!loans.some(l=>l.returned_at))empty($("history"),"История пока пуста.")

@@ -27,7 +27,7 @@
 
     function renderSelection(note=bulkHint){
         $("bulkCount").textContent="Выбрано: "+selection.size
-        $("bulkActions").hidden=!selection.size
+        for(const action of [$("openBulkGenre"),$("openBulkArchive"),bulkRestore])action.disabled=!selection.size
         $("bulkClear").disabled=!selection.size
         const large=visibleBooks.length>limit
         $("bulkSelectVisible").disabled=large||!visibleBooks.length||selection.size===visibleBooks.length
@@ -128,10 +128,14 @@
     const result=node("p","","notice")
     result.setAttribute("role","status")
     const exportArchive=node("a","Скачать архив CSV","button button--quiet")
-    const bulkRestore=Shelf.button("Восстановить выбранные",()=>restoreBooks(
-        visibleBooks.filter(b=>selection.has(b.id))
-    ),"primary")
-    $("bulkActions").append(bulkRestore)
+    const bulkRestore=node("button","Восстановить выбранные","button button--primary")
+    bulkRestore.type="button"
+    bulkRestore.onclick=async()=>{
+        bulkRestore.disabled=true
+        try{await restoreBooks(visibleBooks.filter(b=>selection.has(b.id)))}
+        finally{renderSelection()}
+    }
+    $("bulkCount").before(bulkRestore)
     for(const [id,title] of Object.entries(labels)){
         const tab=node("button",title)
         tab.type="button"

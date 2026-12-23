@@ -202,3 +202,13 @@
 #bookFund .notice { white-space:pre-line; overflow-wrap:anywhere; }
 #bookFund .shelf-tools select { width:auto; max-width:100%; }
 #bookFund .staff-book-pick:has(input[hidden]) { display:block; cursor:default; }
+
+#bulkActions { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+#bulkActions .button { font-size:.8rem; padding:6px 9px; min-height:38px; width:auto; }
+#bulkActions .button:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; }
+#bulkCount { margin-left:auto; white-space:nowrap; }
+@container (max-width:620px) {
+    #bulkActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #bulkActions .button { min-height:44px; padding:5px; white-space:normal; }
+    #bulkCount { grid-column:1/-1; justify-self:end; }
+}

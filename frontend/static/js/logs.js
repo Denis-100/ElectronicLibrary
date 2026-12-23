@@ -206,21 +206,11 @@ function renderLog(log) {
     if (log.old_values || log.new_values) {
         const disclosure = document.createElement("details")
         const summary = document.createElement("summary")
-        const content = document.createElement("pre")
-
         summary.textContent = "Посмотреть изменения"
+        const content = changeGrid(log.old_values || {}, log.new_values || {})
+        if(content)disclosure.append(summary, content)
+        if(content)details.append(disclosure)
 
-        content.textContent = JSON.stringify(
-            {
-                До: log.old_values,
-                После: log.new_values,
-            },
-            null,
-            2,
-        )
-
-        disclosure.append(summary, content)
-        details.append(disclosure)
     }
 
     row.append(result, details)
@@ -249,3 +239,41 @@ logsFilters.addEventListener("reset", () => {
 })
 
 init()
+
+function changeGrid(before,after){
+    const labels={
+        id:"Номер записи",title:"Название",author:"Автор",genre_id:"Номер жанра",
+        publication_year:"Год издания",description:"Описание",cover_path:"Обложка",pdf_path:"Книга PDF",
+        is_active:"Активность",archived_at:"Дата архива",favorite:"В избранном",name:"Название",
+        full_name:"ФИО",email:"Электронная почта",role:"Роль",status:"Статус",
+        user_id:"Номер читателя",book_id:"Номер книги",copy_id:"Номер экземпляра",
+        issued_copy:"Выданный экземпляр",issued_by:"Номер сотрудника",issued_at:"Дата выдачи",
+        due_date:"Вернуть до",returned_at:"Дата возврата",created_at:"Создано",expires_at:"Срок резерва",
+        renewed:"Продлено",count:"Количество",copy_ids:"Номера экземпляров",
+        imported_count:"Импортировано",rejected_count:"Отклонено"
+    }
+    function format(key,value){
+        if(value==null||value==="")return "Не указано"
+        if(typeof value==="boolean")return value?"Да":"Нет"
+        if(Array.isArray(value))return value.join(", ")
+        if(key==="role")return Library.roleNames[value]||value
+        if(key==="status")return ({active:"Действует",cancelled:"Отменён",expired:"Истёк",completed:"Завершён"})[value]||value
+        if(key==="due_date")return value.split("-").reverse().join(".")
+        if(key.endsWith("_at"))return new Date(value).toLocaleString("ru-RU",{timeZone:"Europe/Moscow"})
+        return String(value)
+    }
+    const grid=Library.node("div",undefined,"change-grid")
+    for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
+        const old=before[key],next=after[key]
+        if(JSON.stringify(old??null)===JSON.stringify(next??null))continue
+        const line=Library.node("div",undefined,"change-line")
+        line.append(Library.node("strong",labels[key]||key.replaceAll("_"," ")))
+        for(const [caption,value] of [["Было",old],["Стало",next]]){
+            const cell=Library.node("span")
+            cell.append(Library.node("small",caption),value===undefined?"—":format(key,value))
+            line.append(cell)
+        }
+        grid.append(line)
+    }
+    return grid.childElementCount?grid:null
+}

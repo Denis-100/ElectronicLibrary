@@ -97,7 +97,7 @@ window.Shelf = (() => {
         }
         draw()
     }
-    async function details(book,info,user,reload){
+    async function details(book,info,user,reload,genre){
         const reviews=await api(base+"reviews/"+book.id)
         show(book.title)
         const file=base+"files/"+book.id+"/"
@@ -109,6 +109,7 @@ window.Shelf = (() => {
         const byline=node("div",undefined,"book-byline")
         meta.append(byline)
         byline.append(node("strong",[book.author,book.publication_year].filter(Boolean).join(" · ")))
+        if(genre)byline.append(node("span",genre,"book-genre"))
         content.append(meta,node("p",book.description||"Описание пока не добавлено.","shelf-text"))
         if(info.pdf){
             if(user){
@@ -128,7 +129,7 @@ window.Shelf = (() => {
             const save=async body=>{
                 await api(base+"reviews/"+book.id,{method:"PUT",body})
                 await reload()
-                await details(book,info,user,reload)
+                await details(book,info,user,reload,genre)
             }
             content.append(node("h3","Моя оценка"),stars,text,
                 button("Сохранить оценку",()=>save({rating:Number(stars.value),review:text.value}),"primary"))

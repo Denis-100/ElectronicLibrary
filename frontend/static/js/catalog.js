@@ -50,7 +50,7 @@
 
         if(user?.role==="reader")card.append(Shelf.bookmark(book,info,load))
         body.append(node("small",[info.score?"★ "+info.score+" ("+info.votes+")":"",info.pdf?"PDF":""].filter(Boolean).join(" · "),"muted"),
-            Shelf.button("Подробнее и отзывы",()=>Shelf.details(book,info,user,load),"text"))
+            Shelf.button("Подробнее и отзывы",()=>Shelf.details(book,info,user,load,genres.get(book.genre_id)),"text"))
         const actions = node("footer",undefined,"book-card__actions")
         const canReserve = !user || user.role === "reader"
         actions.classList.toggle("book-card__actions--readonly",!canReserve)

@@ -290,3 +290,24 @@ dialog.shelf { width:min(580px,94vw); max-height:88dvh; overflow:auto; overflow-
     .dialog .dialog-head h2 { font-size:1.22rem; }
 }
 .shelf .book-byline button.bookmark { width:40px; justify-self:start; }
+
+.book-genre { color:#285949; background:#e9f2ea; padding:4px 10px; border-radius:12px; font-size:.86rem; overflow-wrap:anywhere; }
+.change-grid { margin-top:10px; white-space:normal; min-width:min(240px,55vw); }
+.change-line { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:9px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.change-line strong { grid-column:1/-1; }
+.change-line span { padding:8px; background:#f4f3ef; color:#514f49; border-radius:8px; }
+.change-line span:last-child { background:#e5f2e8; color:#195039; }
+.change-line small { display:block; font-weight:600; margin-bottom:4px; }
+#backupsPanel,#backupList,#backupList tr,#backupsPanel .button { box-shadow:none; }
+#backupsPanel { background:transparent; border:none; padding:0; }
+#backupList { background:white; border:1px solid var(--line); border-radius:14px; }
+@media(max-width:740px){
+    .logs__table-wrapper { background:transparent; border:none; box-shadow:none; }
+    .logs__table,.logs__table tbody { display:block; min-width:0; width:100%; }
+    .logs__table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .logs__table tr { display:grid; gap:5px; background:white; padding:14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+    .logs__table td { display:block; padding:0; border:none; white-space:normal; overflow-wrap:anywhere; min-width:0; }
+    .logs__table td:first-child { font-size:.8rem; color:var(--muted); }
+    .logs__table td:nth-child(3) { font-weight:700; }
+    .logs__table summary { padding:9px 0; color:var(--brand); }
+}
